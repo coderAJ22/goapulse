@@ -81,17 +81,22 @@ Update your own section whenever you complete a meaningful milestone, open a PR,
 ## Member 4 — Platform & Backend
 
 - **Assigned Module:** Shared infrastructure, Supabase, auth, DB migrations, security/RLS, common types, core CRUD APIs, deployment, integration
-- **Current Branch:** `feat/platform` *(not yet created)*
+- **Current Branch:** `feat/platform-gaps`
 - **Completed Tasks:**
-  - Shared foundation, types, API response helper, health endpoint (`/api/health`), initial SQL migration & Goa demo seed
+  - Shared foundation, types, API response helper, health endpoint (`/api/health`), initial SQL migration
+  - Expanded idempotent Goa demo seed (`supabase/seed.sql`) with 11 facilities, 24 time-series `pressure_snapshots` (6/zone incl. post-intervention drop), 7 `incidents` (incl. near-duplicate Baga waste pair), 7 `incident_updates`, 4 `tasks`, 1 verified `task_evidence`, and `places.image_url` paths
+  - Advisory duplicate-incident matcher (`lib/utils/incident-duplicates.ts`) — zero schema change
+  - Shared server-side auth & RBAC guards (`lib/supabase/auth.ts`: `requireAuth()`, `requireRole()`) returning `503`/`401`/`403`
+  - Root `middleware.ts` wired to `lib/supabase/middleware.ts`, plus `GET /api/auth/me` and `POST /api/auth/signout`
+  - Demo role provisioning SQL guide (`supabase/DEMO_ROLES.md`, zero secrets)
+  - Zero-dependency unit tests using Node 24 built-in `node:test` (`npm test` -> `tests/pressure-engine.test.ts`, `tests/incident-duplicates.test.ts`)
 - **Pending Tasks:**
-  - Provision shared Supabase project & Storage buckets
-  - Enable root `middleware.ts` wired to `lib/supabase/middleware.ts`
-  - Auth endpoints & login UI (role-aware redirect)
-  - Core CRUD APIs (`/api/destinations`, `/api/places`, `/api/incidents`, `/api/tasks`, `/api/itineraries`)
+  - Provision shared Supabase project, apply `0001_initial_schema.sql` + updated `seed.sql`, and create Storage buckets (`incident-photos`, `task-evidence`, `place-media`)
+  - Add minimal `/login` UI and create the 3 demo Auth accounts (`tourist`, `authority`, `field_worker`)
+  - Core CRUD APIs (`/api/destinations`, `/api/places`)
   - Vercel deployment & environment variables setup
-  - Final integration & QA pass
+  - Final integration & QA pass (pair merge with `feat/explore`)
 - **Blockers:**
-  - Waiting on team approval of initial schema & Supabase project creation
-- **APIs Completed:** `GET /api/health`
-- **Integration Status:** Foundation ready
+  - Waiting on Supabase project credentials (`.env.local`) for live E2E RBAC testing
+- **APIs Completed:** `GET /api/health`, `GET /api/auth/me`, `POST /api/auth/signout`
+- **Integration Status:** Gap-fix foundation ready for Members 2 & 3
