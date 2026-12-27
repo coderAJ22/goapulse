@@ -43,19 +43,23 @@ Update your own section whenever you complete a meaningful milestone, open a PR,
 ## Member 2 — Intelligence
 
 - **Assigned Module:** Destination Flow Intelligence Engine (`lib/intelligence/*`, pressure scoring, zone analysis, recommendations, incident classification)
-- **Current Branch:** `feat/intelligence` *(not yet created)*
+- **Current Branch:** `demo/intelligence` (for demo and review; not merged to `main`)
 - **Completed Tasks:**
-  - Starter deterministic formula & factor breakdown in `lib/intelligence/pressure-engine.ts`
+  - Zone ranking with trend, freshness, confidence and factor breakdown, using the existing 40/25/20/15 formula
+  - Calmer alternatives and visit timing for tourists; operational priorities for authorities
+  - Rule-based incident classification, duplicate hints and priority (no AI calls)
+  - Pressure trends and before/after task comparison, with a no-causation caveat
+  - Open-Meteo weather advisory shown beside the score, never part of it
+  - Demo refresh tool and walkthrough (`lib/intelligence/README.md`)
+  - Unit tests in `tests/intelligence.test.ts`
 - **Pending Tasks:**
-  - Zone-level pressure aggregation from live/demo DB snapshots + incidents + facilities
-  - Alternative destination matching rules
-  - Authority operational priority generator
-  - Optional incident auto-classification helper (clearly tagged separate from deterministic score)
-  - `/api/intelligence/*` endpoints
-- **Blockers:**
-  - Confirm signal weights and threshold bands with team
-- **APIs Completed:** None yet
-- **Integration Status:** Foundation contract ready
+  - Test staff endpoints over HTTP with a signed-in authority account
+  - `/api/analytics/overview` (shared with Member 3; `/api/intelligence/overview` returns similar staff figures)
+- **Blockers / Requests:**
+  - Member 4: add `GET /api/intelligence/overview` and `GET /api/intelligence/pressure/[zoneId]` to `docs/API_CONTRACTS.md`
+  - Member 4: shared Supabase project and demo role accounts
+- **APIs Completed:** `/api/intelligence/zones`, `/overview`, `/pressure`, `/pressure/[zoneId]`, `/recommendations`, `/classify-incident`; `/api/analytics/pressure-trends`, `/interventions`
+- **Integration Status:** Ready for Explore and Command to connect
 
 ---
 
