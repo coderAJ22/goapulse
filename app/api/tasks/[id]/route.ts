@@ -1,0 +1,79 @@
+import { z } from "zod";
+import { apiSuccess } from "@/lib/utils/api-response";
+import {
+  handle,
+  getTask,
+  OperationError,
+  read,
+  staff,
+  body,
+  uuid,
+  type Context,
+} from "@/app/api/tasks/_lib/http";
+import {
+  canTransition,
+  currentEvidence,
+  evidenceAllows,
+  taskStatuses,
+} from "@/app/api/tasks/_lib/workflow";
+import type { Task, TaskEvidence } from "@/types/database";
+
+export function GET(_: Request, context: Context) {
+  return handle(staff, async (auth) => {
+    const task = await getTask(auth, uuid.parse((await context.params).id));
+    const db = auth.supabase;
+    const [incident, facility, evidence] = await Promise.all([
+      task.incident_id && db.from("incidents").select("*").eq("id", task.incident_id).maybeSingle(),
+      task.facility_id && db.from("facilities").select("*").eq("id", task.facility_id).maybeSingle(),
+      db
+        .from("task_evidence")
+        .select("*")
+        .eq("task_id", task.id)
+        .order("created_at", { ascending: false }),
+    ]);
+    return apiSuccess({
+      task,
+      incident: incident ? read(incident) : null,
+      facility: facility ? read(facility) : null,
+      evidence: read(evidence),
+    });
+  });
+}
+
+const transition = z.object({ status: z.enum(taskStatuses) }).strict();
+export function PATCH(request: Request, context: Context) {
+  return handle(staff, async (auth) => {
+    const { status } = transition.parse(await body(request));
+    const task = await getTask(auth, uuid.parse((await context.params).id));
+    if (!canTransition(task, status, auth.role, auth.user.id))
+      throw new OperationError("FORBIDDEN", "You cannot make this status change.");
+    const db = auth.supabase;
+    if (["submitted", "verified", "reopened"].includes(status)) {
+      const evidence = read(
+        await db.from("task_evidence").select("*").eq("task_id", task.id).returns<TaskEvidence[]>(),
+      );
+      if (!evidenceAllows(status, currentEvidence(task, evidence)))
+        throw new OperationError(
+          "CONFLICT",
+          status === "submitted"
+            ? "Add new evidence before submitting."
+            : "Review all current evidence and check the decision.",
+        );
+    }
+    const now = new Date().toISOString();
+    const patch: Partial<Task> = { status };
+    if (status === "in_progress") patch.started_at = now;
+    if (status === "submitted") patch.completed_at = now;
+    if (status === "reopened") patch.completed_at = null;
+    if (status === "verified") {
+      patch.verified_at = now;
+      patch.verified_by = auth.user.id;
+    }
+    let query = db.from("tasks").update(patch).eq("id", task.id).eq("updated_at", task.updated_at);
+    if (auth.role === "field_worker") query = query.eq("assigned_to", auth.user.id);
+    const result = await query.select("*").maybeSingle<Task>();
+    if (!result.error && !result.data)
+      throw new OperationError("CONFLICT", "The assignment has changed. Refresh and retry.");
+    return apiSuccess(read(result), "Task updated");
+  });
+}
