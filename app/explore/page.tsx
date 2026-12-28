@@ -68,7 +68,7 @@ export default async function ExplorePage() {
         />
 
         <AlternativesPanel
-          recommendations={touristAlternatives}
+          recommendations={touristAlternatives.slice(0, 6)}
           allPlaces={enriched}
           title="Recommended alternatives across Goa"
         />

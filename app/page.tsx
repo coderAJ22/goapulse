@@ -62,12 +62,10 @@ export default async function HomePage() {
   const dataset = await loadExploreDataset("goa");
   const enriched = enrichPlaces(dataset);
   const featured = enriched.slice(0, 3);
-  const highPressureZones = dataset.zones
-    .map((zone) => ({
-      zone,
-      snap: dataset.pressureSnapshots.find((s) => s.zone_id === zone.id),
-    }))
-    .sort((a, b) => (b.snap?.pressure_score ?? 0) - (a.snap?.pressure_score ?? 0));
+  const fontainhasPlace = enriched.find((p) => p.slug === "fontainhas");
+  const rankedZones = dataset.zoneAnalyses;
+  const topBusy = rankedZones[0];
+  const calmest = [...rankedZones].reverse().find((z) => z.score !== null);
 
   return (
     <div className="min-h-screen bg-[var(--background)]">
@@ -140,7 +138,12 @@ export default async function HomePage() {
                   Recommended calmer alternative · Best window 08:00–11:00
                 </p>
               </div>
-              <StatusBadge level="moderate" score={44} />
+              {fontainhasPlace?.pressure ? (
+                <StatusBadge
+                  level={fontainhasPlace.pressure.pressure_level}
+                  score={fontainhasPlace.pressure.pressure_score}
+                />
+              ) : null}
             </div>
           </div>
         </section>
@@ -251,23 +254,33 @@ export default async function HomePage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-1 flex-col gap-3">
-              {highPressureZones.map(({ zone, snap }) => (
+              {rankedZones.map((analysis) => (
                 <div
-                  key={zone.id}
+                  key={analysis.zone_id}
                   className="flex items-center justify-between gap-3 rounded-md border border-[var(--border)] bg-[var(--background)] px-3.5 py-3"
                 >
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-[var(--foreground)]">
-                      {zone.name}
+                      {analysis.rank ? `#${analysis.rank} ` : ""}
+                      {analysis.name}
                     </p>
                     <p className="text-xs text-[var(--muted-foreground)]">
-                      {snap ? `Source: ${snap.source} · ${snap.confidence} conf.` : "Awaiting data"}
+                      {analysis.source
+                        ? `Source: ${analysis.source} · ${analysis.confidence} conf.`
+                        : "Awaiting data"}
+                      {analysis.trend.direction !== "unknown"
+                        ? ` · ${analysis.trend.direction}`
+                        : ""}
+                      {analysis.weather?.temperature_c !== null &&
+                      analysis.weather?.temperature_c !== undefined
+                        ? ` · ${Math.round(analysis.weather.temperature_c)}°C`
+                        : ""}
                     </p>
                   </div>
-                  {snap ? (
+                  {analysis.level && analysis.score !== null ? (
                     <StatusBadge
-                      level={snap.pressure_level}
-                      score={snap.pressure_score}
+                      level={analysis.level}
+                      score={analysis.score}
                     />
                   ) : (
                     <Badge variant="outline">Pending</Badge>
@@ -281,9 +294,9 @@ export default async function HomePage() {
                   Redistribution tip
                 </p>
                 <p className="mt-1 leading-5">
-                  North Coast Hub is currently the highest-pressure corridor in
-                  our demo snapshot. Travellers looking for a relaxed shoreline
-                  can explore Benaulim or Agonda Beach in South Goa.
+                  {topBusy && calmest && topBusy.zone_id !== calmest.zone_id
+                    ? `${topBusy.name} is currently rank #1 (${topBusy.score}/100 ${topBusy.level}). Travellers looking for a calmer corridor can consider ${calmest.name} (${calmest.score}/100 ${calmest.level}).`
+                    : "Explore zone rankings and calmer alternatives inside PlacePulse Explore."}
                 </p>
               </div>
             </CardContent>

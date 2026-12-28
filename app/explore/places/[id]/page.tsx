@@ -210,7 +210,11 @@ export default async function PlaceDetailPage({ params }: PlaceDetailPageProps) 
 
         {/* Pressure + Alternatives */}
         <section className="grid gap-6 lg:grid-cols-2">
-          <PressurePanel zone={place.zone} snapshot={place.pressure} />
+          <PressurePanel
+            zone={place.zone}
+            snapshot={place.pressure}
+            analysis={place.zoneAnalysis}
+          />
           <div className="space-y-4">
             {place.recommendations.length > 0 ? (
               <AlternativesPanel

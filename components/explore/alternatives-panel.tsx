@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { ArrowRight, Leaf } from "lucide-react";
+import { ArrowRight, Leaf, Navigation } from "lucide-react";
 import { DataSourceBadge } from "@/components/shared/data-source-badge";
 import { StatusBadge } from "@/components/shared/status-badge";
+import { Badge } from "@/components/shared/ui/badge";
 import { Button } from "@/components/shared/ui/button";
 import {
   Card,
@@ -10,11 +11,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/shared/ui/card";
-import type { Recommendation } from "@/types/database";
+import type { IntelligenceRecommendation } from "@/types/intelligence";
 import type { EnrichedPlace } from "./lib/explore-api";
 
 interface AlternativesPanelProps {
-  recommendations: Recommendation[];
+  recommendations: IntelligenceRecommendation[];
   allPlaces: EnrichedPlace[];
   title?: string;
 }
@@ -38,8 +39,9 @@ export function AlternativesPanel({
           <span>{title}</span>
         </CardTitle>
         <CardDescription>
-          Generated from PlacePulse Intelligence zone comparisons to help balance
-          visitor flow.
+          Computed directly by PlacePulse Intelligence (
+          <code className="text-[11px] text-[var(--foreground)]">lib/intelligence</code>)
+          from zone pressure, distance, category similarity, and working facilities.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -53,14 +55,69 @@ export function AlternativesPanel({
               className="rounded-md border border-[#bbf7d0] bg-[var(--surface)] p-4"
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <h4 className="text-sm font-semibold text-[var(--foreground)]">
-                  {rec.title}
-                </h4>
+                <div className="space-y-1">
+                  <h4 className="text-sm font-semibold text-[var(--foreground)]">
+                    {rec.title}
+                  </h4>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge variant="outline" className="capitalize">
+                      {rec.recommendation_type.replace("_", " ")}
+                    </Badge>
+                    <Badge variant="outline" className="tabular-nums">
+                      Score: {rec.priority_score}/100
+                    </Badge>
+                    {rec.distance_km !== null ? (
+                      <Badge variant="outline" className="tabular-nums">
+                        <Navigation className="h-3 w-3" aria-hidden="true" />
+                        {rec.distance_km} km away
+                      </Badge>
+                    ) : null}
+                  </div>
+                </div>
                 <DataSourceBadge source={rec.source} confidence={rec.confidence} />
               </div>
-              <p className="mt-1.5 text-xs leading-5 text-[var(--muted-foreground)]">
-                {rec.rationale}
-              </p>
+
+              {rec.reasons && rec.reasons.length > 0 ? (
+                <ul className="mt-2 list-disc space-y-0.5 pl-4 text-xs leading-5 text-[var(--muted-foreground)]">
+                  {rec.reasons.map((reason) => (
+                    <li key={reason}>{reason}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-1.5 text-xs leading-5 text-[var(--muted-foreground)]">
+                  {rec.rationale}
+                </p>
+              )}
+
+              {rec.suitability ? (
+                <div className="mt-2.5 flex flex-wrap gap-2 text-[10px] text-[var(--muted-foreground)]">
+                  <span>
+                    Pressure relief:{" "}
+                    <strong className="text-[var(--foreground)]">
+                      {Math.round(rec.suitability.pressure_relief)}
+                    </strong>
+                  </span>
+                  <span>
+                    · Similarity:{" "}
+                    <strong className="text-[var(--foreground)]">
+                      {Math.round(rec.suitability.similarity)}
+                    </strong>
+                  </span>
+                  <span>
+                    · Proximity:{" "}
+                    <strong className="text-[var(--foreground)]">
+                      {Math.round(rec.suitability.proximity)}
+                    </strong>
+                  </span>
+                  <span>
+                    · Facilities:{" "}
+                    <strong className="text-[var(--foreground)]">
+                      {Math.round(rec.suitability.facilities)}
+                    </strong>
+                  </span>
+                </div>
+              ) : null}
+
               {suggested ? (
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2.5">
                   <div className="flex flex-wrap items-center gap-2">
