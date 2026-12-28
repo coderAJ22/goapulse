@@ -24,19 +24,27 @@ Update your own section whenever you complete a meaningful milestone, open a PR,
 ## Member 1 — Explore
 
 - **Assigned Module:** Tourist-facing experience (`/explore`, discovery, maps, destination pages, itinerary, issue reporting)
-- **Current Branch:** `feat/explore` *(not yet created)*
+- **Current Branch:** `feat/explore`
 - **Completed Tasks:**
-  - Route shell placeholder ready at `app/explore/page.tsx`
+  - Landing page (`app/page.tsx`) with hero, featured Goa destinations, interactive map preview, zone condition highlights, how-it-works, and module links *(note: Member 4 to review shared `app/page.tsx` on merge)*
+  - Explore directory (`app/explore/page.tsx`) with search, category/zone/calmer-only filters, list/map toggle, and tourist alternative recommendations
+  - Place detail pages (`app/explore/places/[id]/page.tsx`) with photo/fallback, pressure panel & factor breakdown, facilities, zone alerts, nearby places, mini-map, save/plan/report actions
+  - Dedicated Leaflet + OpenStreetMap map (`app/explore/map/page.tsx`) with layer toggles (places, calmer picks, pressure zones, parking, facilities), custom markers, popups, and legend
+  - Trip planner (`app/explore/planner/page.tsx`) + `POST /api/itineraries/generate` (deterministic pressure-aware routing fallback; server-side LLM hook ready) + `GET/POST /api/itineraries` & `PATCH/DELETE /api/itineraries/[id]`
+  - Tourist reporting (`app/explore/report/page.tsx`) + `POST /api/reports` & `GET /api/reports/mine` with Zod validation, optional GPS lookup, local photo preview, and graceful demo preview when Supabase/auth is unavailable
+  - My Trips & Saved Places (`app/explore/trips/page.tsx`) showing browser-local saved places, saved itineraries (cloud + local), and report status + `incident_updates` timeline
+  - Loading, error, and 404 boundaries (`app/explore/loading.tsx`, `app/explore/error.tsx`, `app/explore/places/[id]/not-found.tsx`)
+  - All 6 local editorial Goa photos in `public/images/explore/` (`baga-beach.jpg`, `calangute-beach.jpg`, `fontainhas.jpg`, `chapora-fort.jpg`, `benaulim-beach.jpg`, `agonda-beach.jpg`)
 - **Pending Tasks:**
-  - Destination overview & place discovery cards
-  - Leaflet + OpenStreetMap interactive destination map
-  - Place detail view with pressure level, source badge, and quieter alternatives
-  - Saved itinerary builder
-  - Tourist issue/incident reporting form
+  - Connect live Supabase Storage upload for `incident-photos` bucket (after Member 4 provisions buckets)
+  - Switch `loadExploreDataset()` / `AlternativesPanel` to live Member 2 Intelligence APIs (`GET /api/intelligence/zones`, `GET /api/intelligence/recommendations`) once merged
+  - Add optional server-side LLM narrative call inside `POST /api/itineraries/generate` when provider endpoint is chosen
 - **Blockers:**
-  - Waiting on shared Supabase project credentials & `/api/destinations`, `/api/places` endpoints (Member 4)
-- **APIs Completed:** None yet
-- **Integration Status:** Not started
+  - Waiting on Member 4: shared Supabase project `.env.local`, Storage buckets (`incident-photos`, `place-media`), Auth login UI + `middleware.ts`, and decision on `saved_places` table vs. `localStorage`
+  - Waiting on Member 2: live `/api/intelligence/zones` and `/api/intelligence/recommendations` endpoints (plus confirmation on `/api/intelligence/overview`)
+  - Waiting on Member 3: Command triage + `incident_updates` write flow so tourist reports show real verified resolutions in My Trips
+- **APIs Completed:** `GET/POST /api/itineraries`, `PATCH/DELETE /api/itineraries/[id]`, `POST /api/itineraries/generate`, `POST /api/reports`, `GET /api/reports/mine`
+- **Integration Status:** Ready for live integration (running on clearly labeled Goa demo fixtures aligned 1:1 with `supabase/seed.sql`)
 
 ---
 
