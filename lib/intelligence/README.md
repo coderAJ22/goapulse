@@ -28,13 +28,15 @@ All use the standard envelope. `destination` defaults to `NEXT_PUBLIC_DEFAULT_DE
 | `GET /api/intelligence/zones` | Public; staff also get `operations` | `destination`, `zone` |
 | `GET /api/intelligence/overview` (new) | Public; staff also get `operations` | `destination` |
 | `GET /api/intelligence/pressure/[zoneId]` (new) | Public; staff also get `operations` | |
+| `GET /api/intelligence/outlook` (new) | Public; staff also get `operations` | `destination`, `zone` |
+| `GET /api/intelligence/redirect` (new) | Public | `from`, `to`, `share` (1 to 50, default 20), `destination` |
 | `POST /api/intelligence/pressure` | authority, admin | `{ zone_id, occupancy_ratio?, traffic_index?, persist? }` or `{ signals }` for a what-if |
 | `GET /api/intelligence/recommendations` | Public for `tourist`; authority, admin for `authority` | `destination`, `zone`, `place`, `audience`, `status`, `limit` |
 | `POST /api/intelligence/classify-incident` | Signed in; authority, admin for stored incidents | `{ title, description }` or `{ incident_id, persist? }` |
 | `GET /api/analytics/pressure-trends` | authority, admin | `destination`, `zone`, `hours`, `interval` (minutes) |
 | `GET /api/analytics/interventions` | authority, admin | `destination`, `zone`, `days` |
 
-The two endpoints marked "new" are not in `docs/API_CONTRACTS.md` yet.
+The endpoints marked "new" are not in `docs/API_CONTRACTS.md` yet.
 
 ### Notes for Explore
 
@@ -51,6 +53,18 @@ The two endpoints marked "new" are not in `docs/API_CONTRACTS.md` yet.
 ## Alternatives
 
 Suggestions appear for places in zones at 50 or above. They must be flagged `is_alternative_candidate`, sit in another zone below 50, be at least 10 points calmer and be within 80 km in a straight line. Suitability is 40% lower pressure, 25% similarity, 20% distance and 15% working facilities.
+
+## Short-term outlook
+
+Continues the change between the last two readings (at least an hour apart) for 3 hours. The range shows where the score lands if the fastest recent fall or rise repeats. Level changes are reported only within 6 hours. It needs 3 readings from the last 12 hours, gives no estimate when the latest is over 6 hours old, and its confidence is always low.
+
+## Redirect simulator
+
+Moves a share of one zone's visitors to another and rescores both. Incidents, facilities and traffic stay the same, and nothing is saved. It warns when the receiving zone would pass 100% of its recommended capacity or reach a score of 50, and gives the largest share that avoids both.
+
+## Page
+
+`/intelligence` shows zone scores, the outlook, the score breakdown and the simulator. It needs no sign-in and never requests staff data. It is not in the shared navigation, which Member 4 owns.
 
 ## Demo
 
@@ -71,8 +85,9 @@ Staff steps need an authority account; see `supabase/DEMO_ROLES.md`.
 2. **Help a visitor.** `GET /api/intelligence/recommendations?place=33333333-3333-3333-3333-000000000001`: Baga Beach visitors are pointed to Benaulim, with reasons.
 3. **Help the authority.** `GET /api/intelligence/recommendations?audience=authority`: crews, traffic control and facility repairs in priority order.
 4. **Spot a repeat report.** `POST /api/intelligence/classify-incident` with `{ "incident_id": "77777777-7777-7777-7777-000000000002" }`: classified as waste and matched to a report 31 m away.
-5. **Ask "what if?"** `POST /api/intelligence/pressure` with `{ "zone_id": "22222222-2222-2222-2222-000000000001", "occupancy_ratio": 1.45 }`: the score rises to 78 and nothing is saved.
-6. **Did it help?** `GET /api/analytics/interventions`: the average went from 78 to 74 after the Baga cleanup, but other zones fell by a similar amount, so the result is "no clear change".
+5. **Show it on screen.** Open `/intelligence`. Moving 20% from North Coast Hub to South Coast Calm changes them from 74 to 68 and 18 to 33. At 30% the page warns that South Coast Calm would be at 119% of capacity.
+6. **Ask "what if?"** `POST /api/intelligence/pressure` with `{ "zone_id": "22222222-2222-2222-2222-000000000001", "occupancy_ratio": 1.45 }`: the score rises to 78 and nothing is saved.
+7. **Did it help?** `GET /api/analytics/interventions`: the average went from 78 to 74 after the Baga cleanup, but other zones fell by a similar amount, so the result is "no clear change".
 
 Recalculating without changes moves the seeded scores (North Coast Hub 74 to 71, Anjuna-Chapora 54 to 65), because the seed's incident and facility values were written by hand rather than derived from its rows.
 
@@ -81,7 +96,7 @@ Recalculating without changes moves the seeded scores (North Coast Hub 74 to 71,
 `npm test` needs Node 22.18 or later. On older Node 22 versions:
 
 ```powershell
-node --experimental-strip-types --test tests/intelligence.test.ts tests/pressure-engine.test.ts tests/incident-duplicates.test.ts
+node --experimental-strip-types --test tests/outlook-redirect.test.ts tests/intelligence.test.ts tests/pressure-engine.test.ts tests/incident-duplicates.test.ts
 ```
 
 ## Limitations

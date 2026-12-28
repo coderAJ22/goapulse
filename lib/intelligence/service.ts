@@ -12,11 +12,15 @@ import type {
   IncidentPriority,
   IntelligenceRecommendation,
   InterventionOutcome,
+  PressureHistoryPoint,
   PressureScoreResult,
+  RedirectSimulation,
   ZoneAnalysis,
+  ZoneOutlookEntry,
 } from "@/types/intelligence";
 import { findPossibleDuplicateIncidents } from "../utils/incident-duplicates.ts";
 import { classifyIncident, prioritizeIncident } from "./incident-classifier.ts";
+import { buildOutlook } from "./outlook.ts";
 import { calculatePressureScore } from "./pressure-engine.ts";
 import {
   buildAuthorityRecommendations,
@@ -24,6 +28,7 @@ import {
   mergeWithStored,
   toStoredItem,
 } from "./recommendations.ts";
+import { simulateRedirect } from "./redirect.ts";
 import * as repo from "./repository.ts";
 import type { DbClient } from "./repository.ts";
 import { computeFacilityStrain, computeIncidentLoad, isImpairedFacility } from "./signals.ts";
@@ -107,7 +112,7 @@ async function analyzeDestination(db: DbClient, destination: Destination, staff:
       };
     });
   }
-  return { analyses, facilities, prioritized };
+  return { analyses, facilities, prioritized, snapshots };
 }
 
 export async function getZoneRankings(
@@ -123,13 +128,55 @@ export async function getZoneRankings(
   };
 }
 
+const toHistory = (snapshots: PressureSnapshot[]): PressureHistoryPoint[] =>
+  newestFirst(snapshots)
+    .reverse()
+    .map(({ recorded_at, pressure_score, pressure_level, source, is_demo }) => ({
+      recorded_at,
+      pressure_score,
+      pressure_level,
+      source,
+      is_demo,
+    }));
+
+export async function getOutlook(
+  db: DbClient,
+  options: { destination: string; zone?: string; staff: boolean; now?: Date }
+): Promise<{ destination: DestinationSummary; is_demo: boolean; zones: ZoneOutlookEntry[] }> {
+  const now = options.now ?? new Date();
+  const destination = await repo.getDestination(db, options.destination);
+  const { analyses, snapshots } = await analyzeDestination(db, destination, options.staff, now);
+  const selected = options.zone ? [findZone(analyses, (z) => z.zone_id, options.zone)] : analyses;
+  return {
+    destination: summarize(destination),
+    is_demo: selected.some((z) => z.is_demo),
+    zones: selected.map((zone) => {
+      const own = snapshots.get(zone.zone_id) ?? [];
+      return { zone, outlook: buildOutlook(zone.name, own, now), history: toHistory(own) };
+    }),
+  };
+}
+
+/** Scenario only. Nothing is stored. */
+export async function getRedirectSimulation(
+  db: DbClient,
+  options: { destination: string; from: string; to: string; sharePercent: number; now?: Date }
+): Promise<{ destination: DestinationSummary; simulation: RedirectSimulation }> {
+  const { destination, zones } = await getZoneRankings(db, { ...options, staff: false });
+  const from = findZone(zones, (z) => z.zone_id, options.from);
+  const to = findZone(zones, (z) => z.zone_id, options.to);
+  const outcome = simulateRedirect(from, to, options.sharePercent);
+  if (!outcome.ok) throw new repo.IntelligenceError("VALIDATION_ERROR", outcome.reason);
+  return { destination, simulation: outcome.simulation };
+}
+
 export async function getZonePressure(
   db: DbClient,
   options: { zoneId: string; staff: boolean; now?: Date }
 ): Promise<{
   destination: DestinationSummary;
   zone: ZoneAnalysis;
-  history: Array<Pick<PressureSnapshot, "recorded_at" | "pressure_score" | "pressure_level" | "source" | "is_demo">>;
+  history: PressureHistoryPoint[];
 }> {
   const now = options.now ?? new Date();
   const zone = await repo.getZoneById(db, options.zoneId);
@@ -141,15 +188,7 @@ export async function getZonePressure(
   return {
     destination: summarize(destination),
     zone: findZone(analyses, (z) => z.zone_id, zone.id),
-    history: newestFirst(snapshots.get(zone.id) ?? [])
-      .reverse()
-      .map(({ recorded_at, pressure_score, pressure_level, source, is_demo }) => ({
-        recorded_at,
-        pressure_score,
-        pressure_level,
-        source,
-        is_demo,
-      })),
+    history: toHistory(snapshots.get(zone.id) ?? []),
   };
 }
 
