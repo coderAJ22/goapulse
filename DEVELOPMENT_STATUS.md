@@ -58,15 +58,17 @@ Update your own section whenever you complete a meaningful milestone, open a PR,
   - Rule-based incident classification, duplicate hints and priority (no AI calls)
   - Pressure trends and before/after task comparison, with a no-causation caveat
   - Open-Meteo weather advisory shown beside the score, never part of it
+  - Short-term outlook and visitor redirect simulator, with a public page at `/intelligence`
   - Demo refresh tool and walkthrough (`lib/intelligence/README.md`)
   - Unit tests in `tests/intelligence.test.ts`
 - **Pending Tasks:**
   - Test staff endpoints over HTTP with a signed-in authority account
   - `/api/analytics/overview` (shared with Member 3; `/api/intelligence/overview` returns similar staff figures)
 - **Blockers / Requests:**
-  - Member 4: add `GET /api/intelligence/overview` and `GET /api/intelligence/pressure/[zoneId]` to `docs/API_CONTRACTS.md`
+  - Member 4: add `GET /api/intelligence/overview`, `/pressure/[zoneId]`, `/outlook` and `/redirect` to `docs/API_CONTRACTS.md`
   - Member 4: shared Supabase project and demo role accounts
-- **APIs Completed:** `/api/intelligence/zones`, `/overview`, `/pressure`, `/pressure/[zoneId]`, `/recommendations`, `/classify-incident`; `/api/analytics/pressure-trends`, `/interventions`
+  - Member 4: add `/intelligence` to the shared navigation if the team wants it there
+- **APIs Completed:** `/api/intelligence/zones`, `/overview`, `/pressure`, `/pressure/[zoneId]`, `/outlook`, `/redirect`, `/recommendations`, `/classify-incident`; `/api/analytics/pressure-trends`, `/interventions`
 - **Integration Status:** Ready for Explore and Command to connect
 
 ---

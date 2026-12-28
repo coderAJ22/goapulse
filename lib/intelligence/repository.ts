@@ -19,7 +19,7 @@ import type {
 export type DbClient = SupabaseClient;
 
 export class IntelligenceError extends Error {
-  readonly code: "NOT_FOUND" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+  readonly code: "NOT_FOUND" | "VALIDATION_ERROR" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
 
   constructor(code: IntelligenceError["code"], message: string) {
     super(message);

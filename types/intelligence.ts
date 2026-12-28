@@ -186,3 +186,73 @@ export interface InterventionOutcome {
   is_demo: boolean;
   caveat: string;
 }
+
+/* Short-term outlook and visitor redirect simulator */
+
+export interface OutlookCrossing {
+  level: PressureLevel;
+  direction: "up" | "down";
+  in_hours: number;
+}
+
+/** A rough estimate from recent readings, not a trained forecast. */
+export interface ZoneOutlook {
+  status: "estimated" | "insufficient_data" | "stale_data";
+  horizon_hours: number;
+  direction: TrendDirection;
+  change_per_hour: number | null;
+  projected_score: number | null;
+  projected_level: PressureLevel | null;
+  /** Where the score lands if the fastest recent fall or rise repeats. */
+  range: { low: number; high: number } | null;
+  crossing: OutlookCrossing | null;
+  readings_used: number;
+  confidence: "low";
+  is_demo: boolean;
+  summary: string;
+  caveat: string;
+}
+
+export type PressureHistoryPoint = Pick<
+  PressureSnapshot,
+  "recorded_at" | "pressure_score" | "pressure_level" | "source" | "is_demo"
+>;
+
+export interface ZoneOutlookEntry {
+  zone: ZoneAnalysis;
+  outlook: ZoneOutlook;
+  history: PressureHistoryPoint[];
+}
+
+export interface RedirectZoneState {
+  score: number;
+  level: PressureLevel;
+  visitors: number;
+  /** Visitors divided by recommended capacity. */
+  occupancy_ratio: number;
+}
+
+export interface RedirectZoneEffect {
+  zone_id: string;
+  slug: string;
+  name: string;
+  before: RedirectZoneState;
+  after: RedirectZoneState;
+  change: number;
+}
+
+export interface RedirectSimulation {
+  share_percent: number;
+  visitors_moved: number;
+  from: RedirectZoneEffect;
+  to: RedirectZoneEffect;
+  distance_km: number;
+  verdict: "helps" | "small_effect" | "shifts_problem";
+  summary: string;
+  warnings: string[];
+  /** Largest whole percentage that does not overload the receiving zone. */
+  max_safe_percent: number;
+  is_demo: boolean;
+  persisted: false;
+  caveat: string;
+}
