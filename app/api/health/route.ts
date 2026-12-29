@@ -1,16 +1,17 @@
 import { apiSuccess } from "@/lib/utils/api-response";
-import { isSupabaseServerConfigured } from "@/lib/supabase/server";
+import { getPlatformEnvStatus } from "@/lib/supabase/env";
 
 export async function GET() {
-  const supabaseConfigured = isSupabaseServerConfigured();
+  const envStatus = getPlatformEnvStatus();
 
   return apiSuccess(
     {
       service: "placepulse",
       status: "ok",
       environment: process.env.NODE_ENV ?? "development",
-      supabaseConfigured,
-      pilotDestination: "goa",
+      supabaseConfigured: envStatus.supabasePublicConfigured,
+      platform: envStatus,
+      pilotDestination: envStatus.defaultDestination,
     },
     "PlacePulse API foundation is healthy",
     {

@@ -9,7 +9,7 @@ const NAV_ITEMS = [
 ] as const;
 
 interface SiteHeaderProps {
-  activePath?: "/explore" | "/command" | "/field";
+  activePath?: "/explore" | "/command" | "/field" | "/login";
 }
 
 export function SiteHeader({ activePath }: SiteHeaderProps) {
@@ -37,6 +37,17 @@ export function SiteHeader({ activePath }: SiteHeaderProps) {
               </Link>
             );
           })}
+          <Link
+            href="/login"
+            className={cn(
+              "ml-1 rounded-md border border-[var(--border)] px-3 py-1.5 text-sm font-medium transition-colors",
+              activePath === "/login"
+                ? "border-[var(--primary)] bg-[#f0fdfa] text-[#115e59]"
+                : "text-[var(--foreground)] hover:bg-[var(--surface-muted)]"
+            )}
+          >
+            Sign in
+          </Link>
         </nav>
       </div>
     </header>
