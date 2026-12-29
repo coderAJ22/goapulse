@@ -1,9 +1,20 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+const PROTECTED_PAGE_PREFIXES = ["/command", "/field"] as const;
+
+function isProtectedPage(pathname: string): boolean {
+  return PROTECTED_PAGE_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}
+
 /**
- * Helper to refresh Supabase auth sessions in Next.js middleware.
- * Wire this into root `middleware.ts` once Supabase Auth is configured by Member 4.
+ * Refreshes Supabase auth sessions in Next.js middleware and protects staff
+ * page routes once Supabase environment variables are configured.
+ *
+ * When Supabase is not configured yet, requests pass through cleanly so
+ * placeholder pages and `/api/health` remain inspectable.
  */
 export async function updateSession(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -32,7 +43,16 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user && isProtectedPage(request.nextUrl.pathname)) {
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = "/login";
+    loginUrl.searchParams.set("next", request.nextUrl.pathname);
+    return NextResponse.redirect(loginUrl);
+  }
 
   return supabaseResponse;
 }
