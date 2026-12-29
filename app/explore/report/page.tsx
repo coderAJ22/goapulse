@@ -1,3 +1,6 @@
+import { isLocalDemoMode } from "@/lib/demo/local-store";
+import { CoastHero } from "@/components/shared/coast-hero";
+import { CoastFooter } from "@/components/shared/coast-footer";
 import { SiteHeader } from "@/components/shared/site-header";
 import { ExploreSubnav } from "@/components/explore/explore-subnav";
 import { FixtureBanner } from "@/components/explore/fixture-banner";
@@ -14,37 +17,58 @@ interface ExploreReportPageProps {
   searchParams: Promise<{ placeId?: string }>;
 }
 
-export default async function ExploreReportPage({
-  searchParams,
-}: ExploreReportPageProps) {
+export default async function ExploreReportPage({ searchParams }: ExploreReportPageProps) {
   const { placeId } = await searchParams;
   const dataset = await loadExploreDataset("goa");
 
   return (
-    <div className="min-h-screen bg-[var(--background)]">
+    <div className="coastal">
       <SiteHeader activePath="/explore" />
+      <CoastHero
+        title="Report an"
+        accent="issue"
+        subtitle="Tell the local team what happened and where. You can track your report in My Trips."
+        image="calangute-beach"
+        tag="Visitor support"
+        script="A better Goa"
+      />
       <ExploreSubnav active="report" />
-
-      <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-[var(--foreground)]">
-            Help improve {dataset.destination.name}
-          </h1>
-          <p className="text-sm text-[var(--muted-foreground)]">
-            Reports you submit are validated against the shared API contract and
-            routed to PlacePulse Command for triage and field dispatch.
-          </p>
-        </div>
-
+      <main className="pp-wrap pp-work pp-report-work">
         <FixtureBanner provenance={dataset.provenance} />
 
-        <ReportForm
-          destination={dataset.destination}
-          zones={dataset.zones}
-          places={dataset.places}
-          defaultPlaceId={placeId}
-        />
+        <div className="pp-report-grid">
+          <ReportForm
+            destination={dataset.destination}
+            zones={dataset.zones}
+            places={dataset.places}
+            defaultPlaceId={placeId}
+            demo={isLocalDemoMode()}
+          />
+          <aside className="pp-panel pp-help">
+            <h2>What happens next?</h2>
+            <ol>
+              <li>
+                <strong>Locate the issue</strong>
+                <p>
+                  Select a zone and the nearest landmark. Add a short description of what you saw.
+                </p>
+              </li>
+              <li>
+                <strong>Local review</strong>
+                <p>The Command team checks the details and can assign a field worker.</p>
+              </li>
+              <li>
+                <strong>Track progress</strong>
+                <p>Open My Trips to check the latest status of your report.</p>
+              </li>
+            </ol>
+            <a href="tel:112">In an emergency, call 112</a>
+          </aside>
+        </div>
       </main>
+      <CoastFooter />
     </div>
   );
 }
+
+export const dynamic = "force-dynamic";

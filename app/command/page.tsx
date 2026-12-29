@@ -11,7 +11,7 @@ export default async function CommandPage() {
   if (isLocalDemoMode()) {
     return (
       <Command
-        name="Demo Authority (Local mode)"
+        name="Goa team · Demo"
         assignedDestination={null}
         localDemo
         demoActorId={LOCAL_DEMO_AUTHORITY_ID}

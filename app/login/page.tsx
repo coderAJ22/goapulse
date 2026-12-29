@@ -1,3 +1,4 @@
+import { TreePalm } from "lucide-react";
 import type { Metadata } from "next";
 import { SiteHeader } from "@/components/shared/site-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/shared/ui/card";
@@ -25,20 +26,30 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const params = await searchParams;
   const supabaseConfigured = isSupabaseServerConfigured();
   const nextPath = safeRedirectPath(params.next, "/explore");
-  const initialError = params.error ? ERROR_MESSAGES[params.error] ?? null : null;
+  const initialError = params.error ? (ERROR_MESSAGES[params.error] ?? null) : null;
 
   return (
-    <div className="min-h-screen bg-[var(--background)]">
+    <div className="coastal pp-login">
       <SiteHeader activePath="/login" />
-      <main className="mx-auto flex max-w-md flex-col px-4 py-12 sm:px-6">
+      <main className="pp-wrap pp-signin">
+        <div className="pp-welcome">
+          <span className="pp-loc">
+            <TreePalm size={18} /> Goa, India
+          </span>
+          <h1>
+            Welcome to <span>PlacePulse</span>
+          </h1>
+          <p>Experience the place. Understand the place. Improve the place.</p>
+        </div>
         <Card>
           <CardHeader className="space-y-1">
             <CardTitle className="text-xl font-semibold tracking-tight">
-              Sign in to PlacePulse
+              {supabaseConfigured ? "Sign in to PlacePulse" : "Explore the demo"}
             </CardTitle>
             <p className="text-sm text-[var(--muted-foreground)]">
-              Access saved itineraries, issue reporting, and authorized
-              operations workflows.
+              {supabaseConfigured
+                ? "Access your saved itineraries, reports and staff tools."
+                : "You can try the Goa experience with sample data."}
             </p>
           </CardHeader>
           <CardContent>

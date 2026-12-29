@@ -1,3 +1,5 @@
+import { CoastHero } from "@/components/shared/coast-hero";
+import { CoastFooter } from "@/components/shared/coast-footer";
 import { SiteHeader } from "@/components/shared/site-header";
 import { ExploreSubnav } from "@/components/explore/explore-subnav";
 import { FixtureBanner } from "@/components/explore/fixture-banner";
@@ -14,22 +16,18 @@ export default async function ExplorePlannerPage() {
   const dataset = await loadExploreDataset("goa");
 
   return (
-    <div className="min-h-screen bg-[var(--background)]">
+    <div className="coastal">
       <SiteHeader activePath="/explore" />
+      <CoastHero
+        title="Trip"
+        accent="planner"
+        subtitle="Choose your interests and pace. Get a route with stops, travel times and quieter alternatives."
+        image="baga-beach"
+        tag="Plan your visit"
+        script="Your day in Goa"
+      />
       <ExploreSubnav active="planner" />
-
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-[var(--foreground)]">
-            AI Itinerary Planner
-          </h1>
-          <p className="max-w-2xl text-sm text-[var(--muted-foreground)]">
-            Build a realistic {dataset.destination.name} schedule ordered by
-            geography and zone conditions. Uses a server-side provider when
-            configured, with a transparent data-backed fallback.
-          </p>
-        </div>
-
+      <main className="pp-wrap pp-work pp-planner-work">
         <FixtureBanner provenance={dataset.provenance} />
 
         <ItineraryPlanner
@@ -37,6 +35,9 @@ export default async function ExplorePlannerPage() {
           destinationName={dataset.destination.name}
         />
       </main>
+      <CoastFooter />
     </div>
   );
 }
+
+export const dynamic = "force-dynamic";

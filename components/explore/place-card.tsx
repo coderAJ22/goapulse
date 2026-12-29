@@ -1,11 +1,9 @@
 "use client";
-
+import { getPressureLevelLabel } from "@/lib/utils/format";
 import { useState } from "react";
 import Link from "next/link";
-import { Clock, Heart, Leaf, MapPin, ArrowUpRight } from "lucide-react";
-import { StatusBadge } from "@/components/shared/status-badge";
-import { Badge } from "@/components/shared/ui/badge";
-import { cn } from "@/lib/utils/cn";
+import Image from "next/image";
+import { Clock, Heart, MapPin, ArrowRight, TreePalm } from "lucide-react";
 import { PLACE_CATEGORY_LABEL } from "./lib/category-map";
 import type { EnrichedPlace } from "./lib/explore-api";
 
@@ -15,122 +13,63 @@ interface PlaceCardProps {
   onToggleSave?: (placeId: string) => void;
   compact?: boolean;
 }
-
 export function PlaceCard({
   place,
   isSaved = false,
   onToggleSave,
   compact = false,
 }: PlaceCardProps) {
-  const [imageError, setImageError] = useState(false);
-
+  const [failed, fail] = useState(false);
+  const level = place.pressure?.pressure_level;
+  const href = "/explore/places/" + place.slug;
   return (
-    <article className="group flex flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)] transition-shadow hover:shadow-md">
-      <Link
-        href={`/explore/places/${place.slug}`}
-        className={cn(
-          "relative block w-full overflow-hidden bg-[var(--surface-muted)]",
-          compact ? "aspect-[16/9]" : "aspect-[16/10]"
-        )}
-      >
-        {place.image_url && !imageError ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+    <article className={"pp-place" + (compact ? " pp-wide" : "")}>
+      <Link className="pp-picture" href={href} aria-label={"View " + place.name}>
+        {place.image_url && !failed ? (
+          <Image
+            fill
+            sizes="(max-width: 640px) 100vw, 30vw"
             src={place.image_url}
             alt={place.name}
-            loading="lazy"
-            onError={() => setImageError(true)}
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+            unoptimized
+            onError={() => fail(true)}
           />
         ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center bg-[#f1f5f9] px-4 text-center">
-            <MapPin className="h-5 w-5 text-[var(--primary)]" aria-hidden="true" />
-            <span className="mt-1.5 text-xs font-medium text-[var(--muted-foreground)]">
-              {place.name}
-            </span>
-          </div>
+          <TreePalm />
         )}
-        <div className="absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
-          <Badge className="border-white/60 bg-white/90 text-[var(--foreground)] backdrop-blur-sm">
-            {PLACE_CATEGORY_LABEL[place.category]}
-          </Badge>
-          {place.is_alternative_candidate ? (
-            <Badge className="border-[#bbf7d0] bg-[#f0fdf4]/95 text-[#166534] backdrop-blur-sm">
-              <Leaf className="h-3 w-3" aria-hidden="true" />
-              Calmer pick
-            </Badge>
-          ) : null}
+        <span className="pp-level" data-pressure={level}>
+          <i />
+          {level ? getPressureLevelLabel(level) + " pressure" : "No reading"}
+        </span>
+      </Link>
+      {onToggleSave && (
+        <button
+          className="pp-heart"
+          onClick={() => onToggleSave(place.id)}
+          aria-pressed={isSaved}
+          aria-label={isSaved ? "Remove " + place.name + " from saved" : "Save " + place.name}
+        >
+          <Heart fill={isSaved ? "currentColor" : "none"} size={22} />
+        </button>
+      )}
+      <Link href={href} className="pp-place-copy">
+        <strong>{place.name}</strong>
+        <span>
+          <MapPin size={14} />
+          {place.zone?.name.split(" (")[0] || place.address || "Goa"}
+        </span>
+        <span>
+          <Clock size={13} />
+          {place.best_visit_window || PLACE_CATEGORY_LABEL[place.category]}
+        </span>
+        <div>
+          <small>{PLACE_CATEGORY_LABEL[place.category]}</small>
+          {place.is_alternative_candidate && <small>Calmer pick</small>}
+          <i className="pp-arrow">
+            <ArrowRight size={17} />
+          </i>
         </div>
       </Link>
-
-      <div className="flex flex-1 flex-col p-4">
-        <div className="flex items-start justify-between gap-2">
-          <Link
-            href={`/explore/places/${place.slug}`}
-            className="text-base font-semibold tracking-tight text-[var(--foreground)] hover:text-[var(--primary)]"
-          >
-            {place.name}
-          </Link>
-          {onToggleSave ? (
-            <button
-              type="button"
-              onClick={() => onToggleSave(place.id)}
-              aria-label={isSaved ? `Remove ${place.name} from saved` : `Save ${place.name}`}
-              aria-pressed={isSaved}
-              className={cn(
-                "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-colors",
-                isSaved
-                  ? "border-[#fecaca] bg-[#fef2f2] text-[#dc2626]"
-                  : "border-[var(--border)] bg-[var(--surface)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-              )}
-            >
-              <Heart
-                className={cn("h-4 w-4", isSaved && "fill-current")}
-                aria-hidden="true"
-              />
-            </button>
-          ) : null}
-        </div>
-
-        <p className="mt-1 flex items-center gap-1 text-xs text-[var(--muted-foreground)]">
-          <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span className="truncate">{place.zone?.name ?? place.address ?? "Goa"}</span>
-        </p>
-
-        {!compact && place.description ? (
-          <p className="mt-2.5 line-clamp-2 text-sm leading-5 text-[var(--muted-foreground)]">
-            {place.description}
-          </p>
-        ) : null}
-
-        <div className="mt-auto pt-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
-            {place.pressure ? (
-              <StatusBadge
-                level={place.pressure.pressure_level}
-                score={place.pressure.pressure_score}
-              />
-            ) : (
-              <Badge variant="outline">No reading</Badge>
-            )}
-
-            <Link
-              href={`/explore/places/${place.slug}`}
-              className="inline-flex items-center gap-1 text-xs font-medium text-[var(--primary)] hover:underline"
-            >
-              <span>Details</span>
-              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          </div>
-
-          {place.best_visit_window ? (
-            <p className="mt-2 flex items-center gap-1 text-[11px] text-[var(--muted-foreground)]">
-              <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
-              <span>Best window: {place.best_visit_window}</span>
-            </p>
-          ) : null}
-        </div>
-      </div>
     </article>
   );
 }

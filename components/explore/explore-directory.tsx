@@ -1,277 +1,261 @@
 "use client";
-
-import { useEffect, useMemo, useState } from "react";
-import { LayoutGrid, Leaf, Map as MapIcon, Search, X } from "lucide-react";
-import type { Facility, PlaceCategory, PressureSnapshot, Zone } from "@/types/database";
-import { cn } from "@/lib/utils/cn";
-import { PLACE_CATEGORIES } from "./lib/category-map";
-import type { EnrichedPlace } from "./lib/explore-api";
-import { getSavedPlaceIds, toggleSavedPlaceId } from "./lib/local-storage";
-import { ExploreMapWrapper } from "./explore-map-wrapper";
+import { useState, useEffect, useRef } from "react";
+import { SlidersHorizontal, MapPin, Check, X, Map as MapIcon, LayoutGrid } from "lucide-react";
+import { CoastHero } from "@/components/shared/coast-hero";
+import { CoastSearch } from "@/components/shared/coast-search";
+import { ExploreSubnav } from "./explore-subnav";
+import { FixtureBanner } from "./fixture-banner";
+import { CoastMap } from "./coast-map";
 import { PlaceCard } from "./place-card";
+import { PLACE_CATEGORIES, FACILITY_TYPE_LABEL } from "./lib/category-map";
+import { getSavedPlaceIds, toggleSavedPlaceId } from "./lib/local-storage";
+import type { ZoneAnalysis } from "@/types/intelligence";
+import type { FacilityType } from "@/types/database";
+import type { EnrichedPlace, ExploreDataProvenance } from "./lib/explore-api";
 
-interface ExploreDirectoryProps {
-  center: [number, number];
-  zoom: number;
-  zones: Zone[];
-  places: EnrichedPlace[];
-  facilities: Facility[];
-  pressureSnapshots: PressureSnapshot[];
+function toggle<T>(items: T[], item: T) {
+  return items.includes(item) ? items.filter((t) => t !== item) : [...items, item];
 }
-
-type ViewMode = "list" | "map";
-
 export function ExploreDirectory({
-  center,
-  zoom,
-  zones,
+  query,
+  region,
   places,
-  facilities,
-  pressureSnapshots,
-}: ExploreDirectoryProps) {
-  const [query, setQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<PlaceCategory | "all">("all");
-  const [selectedZoneId, setSelectedZoneId] = useState<string>("all");
-  const [alternativesOnly, setAlternativesOnly] = useState(false);
-  const [viewMode, setViewMode] = useState<ViewMode>("list");
-  const [savedIds, setSavedIds] = useState<string[]>([]);
-  const [selectedMapPlaceId, setSelectedMapPlaceId] = useState<string | null>(null);
-
-  useEffect(() => {
-    setSavedIds(getSavedPlaceIds());
-  }, []);
-
-  const availableCategories = useMemo(() => {
-    const present = new Set(places.map((p) => p.category));
-    return PLACE_CATEGORIES.filter((c) => present.has(c.value));
-  }, [places]);
-
-  const filteredPlaces = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return places.filter((place) => {
-      if (selectedCategory !== "all" && place.category !== selectedCategory) {
-        return false;
-      }
-      if (selectedZoneId !== "all" && place.zone_id !== selectedZoneId) {
-        return false;
-      }
-      if (alternativesOnly && !place.is_alternative_candidate) {
-        return false;
-      }
-      if (!q) return true;
-      return (
-        place.name.toLowerCase().includes(q) ||
-        (place.description ?? "").toLowerCase().includes(q) ||
-        (place.zone?.name ?? "").toLowerCase().includes(q) ||
-        place.tags.some((t) => t.toLowerCase().includes(q))
-      );
-    });
-  }, [places, query, selectedCategory, selectedZoneId, alternativesOnly]);
-
-  function handleToggleSave(placeId: string) {
-    setSavedIds(toggleSavedPlaceId(placeId));
+  zones,
+  provenance,
+}: {
+  query: string;
+  region: string;
+  places: EnrichedPlace[];
+  zones: ZoneAnalysis[];
+  provenance: ExploreDataProvenance;
+}) {
+  const [q, search] = useState(query);
+  const [categories, choose] = useState<string[]>([]);
+  const [zone, selectZone] = useState(region);
+  const [calm, calmer] = useState(false);
+  const [pressure, level] = useState("all");
+  const [needs, request] = useState<FacilityType[]>([]);
+  const [sort, order] = useState("Featured");
+  const [saved, save] = useState<string[]>([]);
+  const [filters, expand] = useState(false);
+  const [map, showMap] = useState(false);
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => save(getSavedPlaceIds()), []);
+  const tags = PLACE_CATEGORIES.filter((c) => places.some((p) => p.category === c.value));
+  const amenities = Array.from(
+    new Set(places.flatMap((p) => p.facilities.map((f) => f.facility_type))),
+  );
+  const active =
+    categories.length +
+    needs.length +
+    Number(calm) +
+    Number(pressure !== "all") +
+    Number(zone !== "all");
+  function reset() {
+    choose([]);
+    selectZone("all");
+    calmer(false);
+    request([]);
+    level("all");
+    search("");
+    order("Featured");
   }
-
-  function clearFilters() {
-    setQuery("");
-    setSelectedCategory("all");
-    setSelectedZoneId("all");
-    setAlternativesOnly(false);
+  const matches = places.filter(
+    (p) =>
+      (!categories.length || categories.includes(p.category)) &&
+      (zone === "all" || p.zone_id === zone) &&
+      (!calm || p.is_alternative_candidate) &&
+      (pressure === "all" || pressure === p.pressure?.pressure_level) &&
+      needs.every((f) =>
+        p.facilities.some((a) => a.facility_type === f && a.status !== "offline"),
+      ) &&
+      q
+        .trim()
+        .toLowerCase()
+        .split(/\s+/)
+        .every((w) =>
+          [
+            p.name,
+            p.description,
+            p.zone?.name,
+            ...p.tags,
+            p.category,
+            PLACE_CATEGORIES.find((c) => c.value === p.category)?.label,
+          ]
+            .join(" ")
+            .toLowerCase()
+            .includes(w),
+        ),
+  );
+  if (sort === "Name") matches.sort((a, b) => a.name.localeCompare(b.name));
+  if (sort === "Lowest pressure")
+    matches.sort(
+      (a, b) => (a.pressure?.pressure_score ?? 101) - (b.pressure?.pressure_score ?? 101),
+    );
+  const visible = zones.filter((z) => matches.some((p) => p.zone_id === z.zone_id));
+  function jump() {
+    list.current?.scrollIntoView({ block: "start", behavior: "smooth" });
   }
-
-  const hasActiveFilters =
-    Boolean(query.trim()) ||
-    selectedCategory !== "all" ||
-    selectedZoneId !== "all" ||
-    alternativesOnly;
-
   return (
-    <div className="space-y-5">
-      <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center">
-          <div className="relative flex-1">
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted-foreground)]"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search beaches, heritage quarters, viewpoints, tags…"
-              aria-label="Search destinations"
-              className="h-10 w-full rounded-md border border-[var(--border)] bg-[var(--background)] pl-9 pr-3 text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]/20"
-            />
-          </div>
-
-          <select
-            value={selectedZoneId}
-            onChange={(e) => setSelectedZoneId(e.target.value)}
-            aria-label="Filter by zone"
-            className="h-10 rounded-md border border-[var(--border)] bg-[var(--background)] px-3 text-sm text-[var(--foreground)] focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]/20"
-          >
-            <option value="all">All Goa zones</option>
-            {zones.map((zone) => (
-              <option key={zone.id} value={zone.id}>
-                {zone.name}
-              </option>
-            ))}
-          </select>
-
-          <div
-            className="inline-flex rounded-md border border-[var(--border)] bg-[var(--background)] p-0.5"
-            role="group"
-            aria-label="Toggle list or map view"
-          >
-            <button
-              type="button"
-              onClick={() => setViewMode("list")}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-colors",
-                viewMode === "list"
-                  ? "bg-[var(--surface)] text-[var(--foreground)] shadow-sm"
-                  : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-              )}
-            >
-              <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
-              List
+    <>
+      <CoastHero
+        title="Explore"
+        accent="Goa"
+        variant="discover"
+        tag="Discover Goa"
+        script={"Goa\nAwaits You"}
+        subtitle="Discover beaches, heritage sites and quieter places to visit."
+      >
+        <CoastSearch
+          value={q}
+          onChange={search}
+          onSearch={() => {
+            expand(false);
+            jump();
+          }}
+        />
+      </CoastHero>
+      <ExploreSubnav active="discover" />
+      <div className="pp-wrap">
+        <div ref={list} className="pp-directory" data-expanded={filters} data-map={map}>
+          <div className="pp-mobile-tools">
+            <button aria-expanded={filters} onClick={() => expand(!filters)}>
+              <SlidersHorizontal size={17} /> Filters {active || ""}
             </button>
             <button
-              type="button"
-              onClick={() => setViewMode("map")}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-colors",
-                viewMode === "map"
-                  ? "bg-[var(--surface)] text-[var(--foreground)] shadow-sm"
-                  : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-              )}
+              onClick={() => {
+                showMap(!map);
+                expand(false);
+              }}
             >
-              <MapIcon className="h-3.5 w-3.5" aria-hidden="true" />
-              Map
+              {map ? (
+                <>
+                  <LayoutGrid size={17} /> List view
+                </>
+              ) : (
+                <>
+                  <MapIcon size={17} /> Map view
+                </>
+              )}
             </button>
           </div>
-        </div>
-
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setSelectedCategory("all")}
-            className={cn(
-              "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-              selectedCategory === "all"
-                ? "border-[var(--primary)] bg-[var(--primary)] text-white"
-                : "border-[var(--border)] bg-[var(--surface)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-            )}
-          >
-            All categories
-          </button>
-          {availableCategories.map((cat) => (
-            <button
-              key={cat.value}
-              type="button"
-              onClick={() => setSelectedCategory(cat.value)}
-              className={cn(
-                "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-                selectedCategory === cat.value
-                  ? "border-[var(--primary)] bg-[var(--primary)] text-white"
-                  : "border-[var(--border)] bg-[var(--surface)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-              )}
-            >
-              {cat.shortLabel}
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={() => setAlternativesOnly((v) => !v)}
-            aria-pressed={alternativesOnly}
-            className={cn(
-              "inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-              alternativesOnly
-                ? "border-[#166534] bg-[#f0fdf4] text-[#166534]"
-                : "border-[var(--border)] bg-[var(--surface)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-            )}
-          >
-            <Leaf className="h-3 w-3" aria-hidden="true" />
-            Calmer picks only
-          </button>
-          {hasActiveFilters ? (
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="ml-auto inline-flex items-center gap-1 text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-            >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-              Reset
-            </button>
-          ) : null}
-        </div>
-      </div>
-
-      <div className="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
-        <span>
-          Showing <strong className="text-[var(--foreground)]">{filteredPlaces.length}</strong> of{" "}
-          {places.length} places in Goa
-        </span>
-        <span>Saved locally: {savedIds.length}</span>
-      </div>
-
-      {filteredPlaces.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-[var(--border)] bg-[var(--surface)] px-6 py-12 text-center">
-          <p className="text-sm font-medium text-[var(--foreground)]">
-            No places match your filters
-          </p>
-          <p className="mt-1 text-xs text-[var(--muted-foreground)]">
-            Try clearing the search query or selecting all zones.
-          </p>
-          <button
-            type="button"
-            onClick={clearFilters}
-            className="mt-4 rounded-md border border-[var(--border)] px-3 py-1.5 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--surface-muted)]"
-          >
-            Clear all filters
-          </button>
-        </div>
-      ) : viewMode === "list" ? (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredPlaces.map((place) => (
-            <PlaceCard
-              key={place.id}
-              place={place}
-              isSaved={savedIds.includes(place.id)}
-              onToggleSave={handleToggleSave}
-            />
-          ))}
-        </div>
-      ) : (
-        <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
-          <ExploreMapWrapper
-            center={center}
-            zoom={zoom}
-            zones={zones}
-            places={filteredPlaces}
-            facilities={facilities}
-            pressureSnapshots={pressureSnapshots}
-            selectedPlaceId={selectedMapPlaceId}
-            onSelectPlace={setSelectedMapPlaceId}
-            heightClassName="h-[520px]"
-          />
-          <div className="max-h-[520px] space-y-3 overflow-y-auto pr-1">
-            {filteredPlaces.map((place) => (
-              <div
-                key={place.id}
-                onMouseEnter={() => setSelectedMapPlaceId(place.id)}
-              >
-                <PlaceCard
-                  place={place}
-                  compact
-                  isSaved={savedIds.includes(place.id)}
-                  onToggleSave={handleToggleSave}
-                />
+          <aside className="pp-filter">
+            <h2>
+              <SlidersHorizontal size={19} /> Filters <button onClick={reset}>Clear all</button>
+            </h2>
+            <fieldset>
+              <legend>Category</legend>
+              {tags.map((c) => (
+                <label key={c.value}>
+                  <input
+                    type="checkbox"
+                    checked={categories.includes(c.value)}
+                    onChange={() => choose(toggle(categories, c.value))}
+                  />
+                  {c.shortLabel}
+                </label>
+              ))}
+            </fieldset>
+            <label>
+              Zone
+              <select value={zone} onChange={(e) => selectZone(e.target.value)}>
+                <option value="all">All Goa</option>
+                {zones.map((z) => (
+                  <option key={z.zone_id} value={z.zone_id}>
+                    {z.name.split(" (")[0]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <fieldset>
+              <legend>Pressure level</legend>
+              <div className="pp-levels">
+                {["all", "low", "moderate", "elevated", "high", "critical"]
+                  .filter((k) => k === "all" || zones.some((z) => z.level === k))
+                  .map((k) => (
+                    <button key={k} onClick={() => level(k)} aria-pressed={pressure === k}>
+                      {k}
+                    </button>
+                  ))}
               </div>
-            ))}
-          </div>
+              <label>
+                <input type="checkbox" checked={calm} onChange={() => calmer(!calm)} />
+                Calmer picks only
+              </label>
+            </fieldset>
+            {amenities.length > 0 && (
+              <fieldset>
+                <legend>Facilities</legend>
+                {amenities.map((f) => (
+                  <label key={f}>
+                    <input
+                      type="checkbox"
+                      checked={needs.includes(f)}
+                      onChange={() => request(toggle(needs, f))}
+                    />
+                    {FACILITY_TYPE_LABEL[f]}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            <button
+              className="pp-cta"
+              onClick={() => {
+                expand(false);
+                jump();
+              }}
+            >
+              <Check size={16} /> Show {matches.length} {matches.length === 1 ? "place" : "places"}
+            </button>
+          </aside>
+          <section className="pp-results">
+            <div className="pp-split pp-count">
+              <span aria-live="polite">
+                <MapPin size={17} /> {matches.length} of {places.length} places in Goa
+              </span>
+              <select value={sort} aria-label="Sort places" onChange={(e) => order(e.target.value)}>
+                {["Featured", "Lowest pressure", "Name"].map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </select>
+            </div>
+            {q && (
+              <button className="pp-clear" onClick={() => search("")}>
+                {q} <X size={16} />
+              </button>
+            )}
+            {!matches.length ? (
+              <div className="pp-noresults">
+                <h2>No matching places</h2>
+                <p>Try a broader search or remove a filter.</p>
+                <button onClick={reset} className="pp-cta">
+                  Clear search and filters
+                </button>
+              </div>
+            ) : (
+              <div className="pp-results-grid">
+                {matches.map((p) => (
+                  <PlaceCard
+                    key={p.id}
+                    place={p}
+                    isSaved={saved.includes(p.id)}
+                    onToggleSave={(id) => save(toggleSavedPlaceId(id))}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+          <aside className="pp-directory-map">
+            <CoastMap places={matches} zones={visible} />
+            {map && (
+              <p className="pp-mobile-count">
+                {matches.length} places · Tap a place to view details
+              </p>
+            )}
+          </aside>
         </div>
-      )}
-    </div>
+        <FixtureBanner provenance={provenance} />
+      </div>
+    </>
   );
 }

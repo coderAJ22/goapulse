@@ -17,6 +17,8 @@ const towns = [
 
 export function drawCoast(map: L.Map) {
   const layer = L.imageOverlay(coast.src, extent, {
+    pane: "tilePane",
+    zIndex: 1,
     attribution:
       '<a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">OpenMapTiles</a> · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   }).addTo(map);

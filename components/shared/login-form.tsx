@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { safeRedirectPath } from "@/lib/utils/validation";
@@ -12,11 +13,7 @@ interface LoginFormProps {
   initialError?: string | null;
 }
 
-export function LoginForm({
-  supabaseConfigured,
-  nextPath,
-  initialError,
-}: LoginFormProps) {
+export function LoginForm({ supabaseConfigured, nextPath, initialError }: LoginFormProps) {
   const router = useRouter();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
@@ -75,9 +72,7 @@ export function LoginForm({
         router.push(target);
         router.refresh();
       } else {
-        setMessage(
-          "Account created. Check your email to confirm your address before signing in."
-        );
+        setMessage("Account created. Check your email to confirm your address before signing in.");
       }
     } catch {
       setError("Authentication request failed. Please try again.");
@@ -88,18 +83,19 @@ export function LoginForm({
 
   if (!supabaseConfigured) {
     return (
-      <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-        <p className="font-semibold">Supabase is not configured yet</p>
-        <p className="mt-1 leading-6">
-          Copy <code>.env.example</code> to <code>.env.local</code>, add your
-          shared Supabase URL and anon key, and run migrations{" "}
-          <code>0001</code>–<code>0003</code> to enable sign-in and role-based
-          access.
+      <div className="space-y-4">
+        <p className="text-sm leading-6 text-muted-foreground">
+          Account sign-in requires a connected workspace. Please use sample information in the demo.
         </p>
+        <Button size="lg" asChild className="w-full">
+          <Link href="/explore">Discover Goa</Link>
+        </Button>
+        <Link className="block py-2 text-sm font-semibold text-primary" href="/intelligence">
+          View destination intelligence →
+        </Link>
       </div>
     );
   }
-
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="grid grid-cols-2 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] p-1 text-sm">
@@ -137,10 +133,7 @@ export function LoginForm({
 
       {mode === "signup" && (
         <div className="space-y-1.5">
-          <label
-            htmlFor="full-name"
-            className="block text-sm font-medium text-[var(--foreground)]"
-          >
+          <label htmlFor="full-name" className="block text-sm font-medium text-[var(--foreground)]">
             Full name
           </label>
           <input
@@ -157,10 +150,7 @@ export function LoginForm({
       )}
 
       <div className="space-y-1.5">
-        <label
-          htmlFor="email"
-          className="block text-sm font-medium text-[var(--foreground)]"
-        >
+        <label htmlFor="email" className="block text-sm font-medium text-[var(--foreground)]">
           Email address
         </label>
         <input
@@ -177,10 +167,7 @@ export function LoginForm({
       </div>
 
       <div className="space-y-1.5">
-        <label
-          htmlFor="password"
-          className="block text-sm font-medium text-[var(--foreground)]"
-        >
+        <label htmlFor="password" className="block text-sm font-medium text-[var(--foreground)]">
           Password
         </label>
         <input
@@ -199,8 +186,8 @@ export function LoginForm({
 
       {mode === "signup" && (
         <p className="text-xs leading-5 text-[var(--muted-foreground)]">
-          New accounts start with the <strong>tourist</strong> role. Authority
-          and field-worker roles are assigned only by platform administrators.
+          New accounts start with the <strong>tourist</strong> role. Authority and field-worker
+          roles are assigned only by platform administrators.
         </p>
       )}
 
@@ -234,4 +221,3 @@ export function LoginForm({
     </form>
   );
 }
-

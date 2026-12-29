@@ -9,7 +9,7 @@ export const metadata = { title: "Field" };
 
 export default async function FieldPage() {
   if (isLocalDemoMode()) {
-    return <Field name="Demo Field Crew Lead (Local mode)" localDemo />;
+    return <Field name="Goa field team · Demo" localDemo />;
   }
   const auth = await requireAuth();
   if (!auth.ok || !auth.profile || auth.role !== "field_worker") {

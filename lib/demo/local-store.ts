@@ -43,13 +43,15 @@ declare global {
 }
 
 /**
- * Local demo mode activates automatically when Supabase environment variables
+ * In development, local demo mode activates when Supabase environment variables
  * are not configured. Adding `.env.local` later switches the entire platform
  * back to real Supabase Postgres, Auth, and Storage with zero code removal.
  */
 export function isLocalDemoMode(): boolean {
   return (
-    !isSupabaseServerConfigured() && process.env.DISABLE_LOCAL_DEMO !== "true"
+    !isSupabaseServerConfigured() &&
+    process.env.DISABLE_LOCAL_DEMO !== "true" &&
+    (process.env.NODE_ENV !== "production" || process.env.PLACEPULSE_LOCAL_DEMO === "true")
   );
 }
 

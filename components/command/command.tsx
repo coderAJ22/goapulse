@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { commandPhoto } from "@/components/command/coast";
-import "./operations.css";
+
 import { useCallback, useState } from "react";
 import {
   ChevronDown,
@@ -87,7 +87,7 @@ export function Command({
     list.find((d) => d.id === choice) || list.find((d) => d.id === assignedDestination) || list[0];
   return (
     <div className="ops min-h-dvh text-sm tabular-nums">
-      <CommandHeader name={name} />
+      <CommandHeader name={name} localDemo={localDemo} />
       {result.error && (
         <div className="ops-not-ready">
           <Notice error={result.error} retry={() => setVersion((v) => v + 1)} />

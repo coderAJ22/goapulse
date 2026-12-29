@@ -1,8 +1,16 @@
+import { CoastHero } from "@/components/shared/coast-hero";
+import { CoastFooter } from "@/components/shared/coast-footer";
 import type { Metadata } from "next";
 import { AutoRefresh } from "@/components/intelligence/auto-refresh";
 import { IntelligenceDashboard } from "@/components/intelligence/intelligence-dashboard";
 import { SiteHeader } from "@/components/shared/site-header";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/shared/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/shared/ui/card";
 import { getLocalOutlook } from "@/lib/demo/local-intelligence";
 import { isLocalDemoMode } from "@/lib/demo/local-store";
 import { IntelligenceError } from "@/lib/intelligence/repository";
@@ -39,7 +47,11 @@ async function load(): Promise<LoadResult> {
       return { ok: false, message: "Could not load local demo zone data." };
     }
   }
-  if (!isSupabaseServerConfigured()) return { ok: false, message: "Supabase is not configured yet." };
+  if (!isSupabaseServerConfigured())
+    return {
+      ok: false,
+      message: "The destination service is not connected yet. Please try again later.",
+    };
   try {
     const now = new Date();
     const data = await getOutlook(await createServerSupabaseClient(), {
@@ -59,21 +71,22 @@ async function load(): Promise<LoadResult> {
 export default async function IntelligencePage() {
   const result = await load();
   return (
-    <div className="min-h-screen bg-[var(--background)]">
+    <div className="coastal">
       <SiteHeader />
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Visitor flow{result.ok ? ` in ${result.data.destination.name}` : ""}
-          </h1>
-          <p className="max-w-2xl text-sm leading-6 text-[var(--muted-foreground)]">
-            See which zones are under pressure, where they are heading, and what happens if visitors are redirected.
-          </p>
-          <AutoRefresh
-            loadedAt={new Date().toISOString()}
-            timeZone={result.ok ? result.data.destination.timezone : "Asia/Kolkata"}
-          />
-        </div>
+      <CoastHero
+        title="Visitor"
+        accent="intelligence"
+        image="chapora-fort"
+        tag="Goa · Destination pressure"
+        script="Travel in balance"
+        subtitle="Compare demand across zones, inspect the three-hour outlook and test how redirecting visitors could affect pressure."
+      >
+        <AutoRefresh
+          loadedAt={result.ok ? result.loadedAt : new Date().toISOString()}
+          timeZone={result.ok ? result.data.destination.timezone : "Asia/Kolkata"}
+        />
+      </CoastHero>
+      <main className="pp-wrap pp-work pp-intel">
         {result.ok ? (
           <IntelligenceDashboard
             entries={result.data.zones}
@@ -87,10 +100,13 @@ export default async function IntelligencePage() {
               <CardTitle>Zone data is unavailable</CardTitle>
               <CardDescription>{result.message}</CardDescription>
             </CardHeader>
-            <CardContent className="text-sm text-[var(--muted-foreground)]">Reload the page to try again.</CardContent>
+            <CardContent className="text-sm text-[var(--muted-foreground)]">
+              Reload the page to try again.
+            </CardContent>
           </Card>
         )}
       </main>
+      <CoastFooter />
     </div>
   );
 }
