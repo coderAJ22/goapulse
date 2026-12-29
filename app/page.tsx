@@ -53,6 +53,8 @@ const HOW_IT_WORKS = [
   },
 ] as const;
 
+export const dynamic = "force-dynamic";
+
 /**
  * NOTE: Per docs/MODULE_OWNERSHIP.md, app/page.tsx is shared with Member 4.
  * Upgraded on feat/explore as project lead to deliver the unified PlacePulse

@@ -1,4 +1,9 @@
-import { apiSuccess } from "@/lib/utils/api-response";
+import { apiError, apiSuccess } from "@/lib/utils/api-response";
+import {
+  getLocalStore,
+  isLocalDemoMode,
+  LOCAL_DEMO_WORKER_ID,
+} from "@/lib/demo/local-store";
 import {
   body,
   getTask,
@@ -11,7 +16,32 @@ import {
 } from "@/app/api/tasks/_lib/http";
 import { evidenceInput, isPhotoPath } from "@/app/api/tasks/_lib/workflow";
 
-export function POST(request: Request, context: Context) {
+export async function POST(request: Request, context: Context) {
+  if (isLocalDemoMode()) {
+    const id = (await context.params).id;
+    const store = getLocalStore();
+    const task = store.tasks.find((t) => t.id === id);
+    if (!task) return apiError("NOT_FOUND", "Task not found.");
+    const input = evidenceInput.parse(await request.json());
+    const item = {
+      id: crypto.randomUUID(),
+      task_id: task.id,
+      submitted_by: LOCAL_DEMO_WORKER_ID,
+      evidence_type: input.evidence_type,
+      media_url: input.media_url ?? null,
+      notes: input.notes ?? null,
+      lat: input.lat ?? null,
+      lng: input.lng ?? null,
+      verified: null,
+      review_notes: null,
+      created_at: new Date().toISOString(),
+    };
+    store.taskEvidence.unshift(item);
+    return apiSuccess(item, "Evidence saved (local demo)", {
+      status: 201,
+      meta: { source: "demo" },
+    });
+  }
   return handle(staff, async (auth) => {
     const task = await getTask(auth, uuid.parse((await context.params).id));
     if (task.status !== "in_progress")

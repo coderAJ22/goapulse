@@ -1,12 +1,23 @@
 import { apiError, apiSuccess } from "@/lib/utils/api-response";
 import { createItinerarySchema } from "@/components/explore/lib/validation";
 import {
+  getLocalStore,
+  isLocalDemoMode,
+  LOCAL_DEMO_TOURIST_ID,
+} from "@/lib/demo/local-store";
+import {
   createServerSupabaseClient,
   isSupabaseServerConfigured,
 } from "@/lib/supabase/server";
 import type { SavedItinerary } from "@/types/database";
 
 export async function GET() {
+  if (isLocalDemoMode()) {
+    const store = getLocalStore();
+    return apiSuccess(store.itineraries, "Local demo itineraries loaded", {
+      meta: { total: store.itineraries.length, source: "demo", confidence: "low" },
+    });
+  }
   if (!isSupabaseServerConfigured()) {
     return apiError(
       "SERVICE_UNAVAILABLE",
@@ -48,13 +59,6 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  if (!isSupabaseServerConfigured()) {
-    return apiError(
-      "SERVICE_UNAVAILABLE",
-      "Supabase is not configured yet. Save trips locally in demo mode until Member 4 connects Supabase."
-    );
-  }
-
   let body: unknown;
   try {
     body = await request.json();
@@ -67,6 +71,35 @@ export async function POST(request: Request) {
     return apiError("VALIDATION_ERROR", "Check itinerary details.", {
       details: parsed.error.flatten().fieldErrors,
     });
+  }
+
+  if (isLocalDemoMode()) {
+    const store = getLocalStore();
+    const now = new Date().toISOString();
+    const itinerary: SavedItinerary = {
+      id: crypto.randomUUID(),
+      user_id: LOCAL_DEMO_TOURIST_ID,
+      destination_id: parsed.data.destination_id,
+      title: parsed.data.title,
+      visit_date: parsed.data.visit_date ?? null,
+      preferences: parsed.data.preferences ?? {},
+      stops: parsed.data.stops,
+      notes: parsed.data.notes ?? null,
+      created_at: now,
+      updated_at: now,
+    };
+    store.itineraries.unshift(itinerary);
+    return apiSuccess(itinerary, "Itinerary saved in local demo mode", {
+      status: 201,
+      meta: { source: "demo", confidence: "low" },
+    });
+  }
+
+  if (!isSupabaseServerConfigured()) {
+    return apiError(
+      "SERVICE_UNAVAILABLE",
+      "Supabase is not configured yet. Save trips locally in demo mode until Member 4 connects Supabase."
+    );
   }
 
   try {

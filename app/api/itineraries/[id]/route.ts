@@ -1,5 +1,6 @@
 import { apiError, apiSuccess } from "@/lib/utils/api-response";
 import { updateItinerarySchema } from "@/components/explore/lib/validation";
+import { getLocalStore, isLocalDemoMode } from "@/lib/demo/local-store";
 import {
   createServerSupabaseClient,
   isSupabaseServerConfigured,
@@ -11,11 +12,31 @@ interface RouteContext {
 }
 
 export async function PATCH(request: Request, context: RouteContext) {
+  const { id } = await context.params;
+  if (isLocalDemoMode()) {
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return apiError("BAD_REQUEST", "Invalid JSON body.");
+    }
+    const parsed = updateItinerarySchema.safeParse(body);
+    if (!parsed.success) {
+      return apiError("VALIDATION_ERROR", "Invalid itinerary update.", {
+        details: parsed.error.flatten().fieldErrors,
+      });
+    }
+    const store = getLocalStore();
+    const item = store.itineraries.find((i) => i.id === id);
+    if (!item) return apiError("NOT_FOUND", "Itinerary not found.");
+    Object.assign(item, parsed.data, { updated_at: new Date().toISOString() });
+    return apiSuccess(item, "Itinerary updated (local demo)", {
+      meta: { source: "demo" },
+    });
+  }
   if (!isSupabaseServerConfigured()) {
     return apiError("SERVICE_UNAVAILABLE", "Supabase is not configured yet.");
   }
-
-  const { id } = await context.params;
   let body: unknown;
   try {
     body = await request.json();
@@ -63,11 +84,19 @@ export async function PATCH(request: Request, context: RouteContext) {
 }
 
 export async function DELETE(_request: Request, context: RouteContext) {
+  const { id } = await context.params;
+  if (isLocalDemoMode()) {
+    const store = getLocalStore();
+    const idx = store.itineraries.findIndex((i) => i.id === id);
+    if (idx === -1) return apiError("NOT_FOUND", "Itinerary not found.");
+    store.itineraries.splice(idx, 1);
+    return apiSuccess({ id }, "Itinerary deleted (local demo)", {
+      meta: { source: "demo" },
+    });
+  }
   if (!isSupabaseServerConfigured()) {
     return apiError("SERVICE_UNAVAILABLE", "Supabase is not configured yet.");
   }
-
-  const { id } = await context.params;
 
   try {
     const supabase = await createServerSupabaseClient();

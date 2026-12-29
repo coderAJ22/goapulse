@@ -71,13 +71,17 @@ const panelTitles = {
 export function Command({
   name,
   assignedDestination,
+  localDemo = false,
 }: {
   name: string;
   assignedDestination: string | null;
+  localDemo?: boolean;
+  demoActorId?: string;
 }) {
   const [choice, setChoice] = useState("");
   const [version, setVersion] = useState(0);
-  const result = useResource(destinations, version);
+  const loadDestinations = useCallback(() => destinations(localDemo), [localDemo]);
+  const result = useResource(loadDestinations, version);
   const list = result.data || [];
   const destination =
     list.find((d) => d.id === choice) || list.find((d) => d.id === assignedDestination) || list[0];
@@ -90,7 +94,13 @@ export function Command({
         </div>
       )}
       {destination ? (
-        <Workspace key={destination.id} destination={destination} list={list} choose={setChoice} />
+        <Workspace
+          key={destination.id}
+          destination={destination}
+          list={list}
+          choose={setChoice}
+          localDemo={localDemo}
+        />
       ) : (
         !result.error && (
           <div className="ops-not-ready">
@@ -106,10 +116,12 @@ function Workspace({
   destination,
   list,
   choose,
+  localDemo,
 }: {
   destination: Destination;
   list: Destination[];
   choose: (id: string) => void;
+  localDemo: boolean;
 }) {
   const [menu, setMenu] = useState(false);
   const [guide, setGuide] = useState(false);
@@ -117,12 +129,12 @@ function Workspace({
   const [panel, setPanel] = useState<Panel>();
   const [version, setVersion] = useState(0);
   const [message, setMessage] = useState("");
-  const load = useCallback(() => loadOperations(destination), [destination]);
+  const load = useCallback(() => loadOperations(destination, localDemo), [destination, localDemo]);
   const { data, error, loading } = useResource(load, version);
   const zones = data?.zones;
   const intelligence = useCallback(
-    () => (zones ? loadIntelligence(destination, zones) : Promise.resolve(undefined)),
-    [destination, zones],
+    () => (zones ? loadIntelligence(destination, zones, localDemo) : Promise.resolve(undefined)),
+    [destination, zones, localDemo],
   );
   const intel = useResource(intelligence);
   function refresh() {

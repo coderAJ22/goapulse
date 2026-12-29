@@ -1,5 +1,6 @@
 import type { NextResponse } from "next/server";
 import { z } from "zod";
+import { isLocalDemoMode } from "@/lib/demo/local-store";
 import { requireAuth } from "@/lib/supabase/auth";
 import { createServerSupabaseClient, isSupabaseServerConfigured } from "@/lib/supabase/server";
 import { apiError } from "@/lib/utils/api-response";
@@ -44,7 +45,7 @@ export async function getViewer() {
 
 /** Returns 503 without Supabase, and turns thrown errors into the standard envelope. */
 export async function handle(run: () => Promise<NextResponse>): Promise<NextResponse> {
-  if (!isSupabaseServerConfigured()) {
+  if (!isSupabaseServerConfigured() && !isLocalDemoMode()) {
     return apiError("SERVICE_UNAVAILABLE", "Supabase is not configured yet.");
   }
   try {

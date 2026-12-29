@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { apiSuccess } from "@/lib/utils/api-response";
+import { apiError, apiSuccess } from "@/lib/utils/api-response";
+import { getLocalStore, isLocalDemoMode } from "@/lib/demo/local-store";
 import {
   body,
   getTask,
@@ -17,7 +18,19 @@ const decision = z
   .object({ verified: z.boolean(), review_notes: z.string().trim().max(2000).optional() })
   .strict();
 
-export function PATCH(request: Request, context: Context) {
+export async function PATCH(request: Request, context: Context) {
+  if (isLocalDemoMode()) {
+    const id = (await context.params).id;
+    const store = getLocalStore();
+    const item = store.taskEvidence.find((e) => e.id === id);
+    if (!item) return apiError("NOT_FOUND", "Evidence not found.");
+    const input = decision.parse(await request.json());
+    item.verified = input.verified;
+    item.review_notes = input.review_notes ?? null;
+    return apiSuccess(item, "Evidence reviewed (local demo)", {
+      meta: { source: "demo" },
+    });
+  }
   return handle(managers, async (auth) => {
     const id = uuid.parse((await context.params).id);
     const input = decision.parse(await body(request));

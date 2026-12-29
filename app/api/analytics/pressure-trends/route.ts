@@ -9,6 +9,8 @@ import {
   referenceSchema,
   validationError,
 } from "@/lib/intelligence/http";
+import { getLocalTrends } from "@/lib/demo/local-intelligence";
+import { isLocalDemoMode } from "@/lib/demo/local-store";
 import { getPressureTrends } from "@/lib/intelligence/service";
 
 const querySchema = z.object({
@@ -20,10 +22,17 @@ const querySchema = z.object({
 
 export async function GET(request: Request) {
   return handle(async () => {
-    const auth = await requireRole(ANALYST_ROLES);
-    if (!auth.ok) return auth.response;
     const query = parseQuery(request, querySchema);
     if (!query.success) return validationError(query.error);
+    if (isLocalDemoMode()) {
+      const { interval, ...options } = query.data;
+      const data = await getLocalTrends({ ...options, intervalMinutes: interval });
+      return apiSuccess(data, "Pressure trends loaded (local demo).", {
+        meta: { source: "demo" },
+      });
+    }
+    const auth = await requireRole(ANALYST_ROLES);
+    if (!auth.ok) return auth.response;
     const { interval, ...options } = query.data;
     const data = await getPressureTrends(auth.supabase, { ...options, intervalMinutes: interval });
     return apiSuccess(data, "Pressure trends loaded.", {

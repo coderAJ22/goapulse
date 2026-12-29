@@ -11,6 +11,8 @@ import {
   uuidSchema,
   validationError,
 } from "@/lib/intelligence/http";
+import { getLocalRecommendations } from "@/lib/demo/local-intelligence";
+import { isLocalDemoMode } from "@/lib/demo/local-store";
 import { getRecommendations } from "@/lib/intelligence/service";
 
 const querySchema = z.object({
@@ -26,6 +28,13 @@ export async function GET(request: Request) {
   return handle(async () => {
     const query = parseQuery(request, querySchema);
     if (!query.success) return validationError(query.error);
+
+    if (isLocalDemoMode()) {
+      const data = await getLocalRecommendations(query.data);
+      return apiSuccess(data, "Recommendations loaded (local demo).", {
+        meta: { source: "demo", total: data.recommendations.length },
+      });
+    }
 
     let db;
     if (query.data.audience === "authority") {

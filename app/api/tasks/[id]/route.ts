@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { apiSuccess } from "@/lib/utils/api-response";
+import { apiError, apiSuccess } from "@/lib/utils/api-response";
+import {
+  getLocalStore,
+  isLocalDemoMode,
+  LOCAL_DEMO_AUTHORITY_ID,
+} from "@/lib/demo/local-store";
 import {
   handle,
   getTask,
@@ -18,7 +23,25 @@ import {
 } from "@/app/api/tasks/_lib/workflow";
 import type { Task, TaskEvidence } from "@/types/database";
 
-export function GET(_: Request, context: Context) {
+export async function GET(_: Request, context: Context) {
+  if (isLocalDemoMode()) {
+    const id = (await context.params).id;
+    const store = getLocalStore();
+    const task = store.tasks.find((t) => t.id === id);
+    if (!task) return apiError("NOT_FOUND", "Task not found.");
+    return apiSuccess(
+      {
+        task,
+        incident: store.incidents.find((i) => i.id === task.incident_id) ?? null,
+        facility: store.facilities.find((f) => f.id === task.facility_id) ?? null,
+        evidence: store.taskEvidence
+          .filter((e) => e.task_id === task.id)
+          .sort((a, b) => b.created_at.localeCompare(a.created_at)),
+      },
+      "Local demo task loaded",
+      { meta: { source: "demo" } }
+    );
+  }
   return handle(staff, async (auth) => {
     const task = await getTask(auth, uuid.parse((await context.params).id));
     const db = auth.supabase;
@@ -41,7 +64,45 @@ export function GET(_: Request, context: Context) {
 }
 
 const transition = z.object({ status: z.enum(taskStatuses) }).strict();
-export function PATCH(request: Request, context: Context) {
+export async function PATCH(request: Request, context: Context) {
+  if (isLocalDemoMode()) {
+    const id = (await context.params).id;
+    const store = getLocalStore();
+    const task = store.tasks.find((t) => t.id === id);
+    if (!task) return apiError("NOT_FOUND", "Task not found.");
+    const { status } = transition.parse(await request.json());
+    const now = new Date().toISOString();
+    task.status = status;
+    task.updated_at = now;
+    if (status === "in_progress") task.started_at = now;
+    if (status === "submitted") task.completed_at = now;
+    if (status === "reopened") task.completed_at = null;
+    if (status === "verified") {
+      task.verified_at = now;
+      task.verified_by = LOCAL_DEMO_AUTHORITY_ID;
+      if (task.incident_id) {
+        const inc = store.incidents.find((i) => i.id === task.incident_id);
+        if (inc && inc.status !== "resolved") {
+          const prev = inc.status;
+          inc.status = "resolved";
+          inc.resolved_at = now;
+          inc.updated_at = now;
+          store.incidentUpdates.push({
+            id: crypto.randomUUID(),
+            incident_id: inc.id,
+            author_id: LOCAL_DEMO_AUTHORITY_ID,
+            previous_status: prev,
+            new_status: "resolved",
+            note: "Verified in Command (local demo mode) — issue resolved.",
+            created_at: now,
+          });
+        }
+      }
+    }
+    return apiSuccess(task, "Task updated (local demo)", {
+      meta: { source: "demo" },
+    });
+  }
   return handle(staff, async (auth) => {
     const { status } = transition.parse(await body(request));
     const task = await getTask(auth, uuid.parse((await context.params).id));

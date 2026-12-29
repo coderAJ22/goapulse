@@ -1,11 +1,31 @@
 import { apiError, apiSuccess } from "@/lib/utils/api-response";
 import {
+  getLocalStore,
+  isLocalDemoMode,
+  LOCAL_DEMO_TOURIST_ID,
+} from "@/lib/demo/local-store";
+import {
   createServerSupabaseClient,
   isSupabaseServerConfigured,
 } from "@/lib/supabase/server";
 import type { Incident, IncidentUpdate } from "@/types/database";
 
 export async function GET() {
+  if (isLocalDemoMode()) {
+    const store = getLocalStore();
+    const mine = store.incidents
+      .filter((i) => i.reporter_id === LOCAL_DEMO_TOURIST_ID || i.is_demo)
+      .slice(0, 12);
+    const combined = mine.map((incident) => ({
+      incident,
+      updates: store.incidentUpdates
+        .filter((u) => u.incident_id === incident.id)
+        .sort((a, b) => a.created_at.localeCompare(b.created_at)),
+    }));
+    return apiSuccess(combined, "Local demo reports loaded", {
+      meta: { total: combined.length, source: "demo", confidence: "low" },
+    });
+  }
   if (!isSupabaseServerConfigured()) {
     return apiError(
       "SERVICE_UNAVAILABLE",

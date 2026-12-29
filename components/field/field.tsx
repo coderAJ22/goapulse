@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ChevronRight, Clock3, MapPin, RefreshCw } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { BrandMark } from "@/components/shared/brand-mark";
@@ -9,14 +9,18 @@ import { Button } from "@/components/shared/ui/button";
 import { Card } from "@/components/shared/ui/card";
 import { formatTimestamp } from "@/lib/utils/format";
 import { SignOut } from "@/components/command/access";
-import { allPages, useResource } from "@/components/command/client";
+import { allPages, api, useResource } from "@/components/command/client";
 import { rows, zoneName } from "@/components/command/data";
 import { Drawer, Empty, Notice, State } from "@/components/command/ui";
 import { Assignment } from "@/components/field/assignment";
 import type { Task, Zone } from "@/types/database";
 import { priorities } from "@/app/api/tasks/_lib/workflow";
 
-async function queue() {
+async function queue(localDemo = false) {
+  if (localDemo) {
+    const payload = await api<{ tasks: Task[]; zones: Zone[] }>("/api/demo/bootstrap");
+    return { tasks: payload.tasks, zones: payload.zones };
+  }
   const [tasks, zones] = await Promise.all([
     allPages<Task>("/api/tasks"),
     createClient().from("zones").select("*").eq("is_active", true).returns<Zone[]>(),
@@ -24,12 +28,13 @@ async function queue() {
   return { tasks, zones: rows(zones) };
 }
 const history = ["verified", "cancelled"];
-export function Field({ name }: { name: string }) {
+export function Field({ name, localDemo = false }: { name: string; localDemo?: boolean }) {
   const [version, setVersion] = useState(0);
   const [selected, select] = useState("");
   const [past, setPast] = useState(false);
   const [offline, setOffline] = useState(false);
-  const { data, error, loading } = useResource(queue, version);
+  const loadQueue = useCallback(() => queue(localDemo), [localDemo]);
+  const { data, error, loading } = useResource(loadQueue, version);
   const refresh = () => setVersion((v) => v + 1);
   useEffect(() => {
     function update() {

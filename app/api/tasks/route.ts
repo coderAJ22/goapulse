@@ -13,6 +13,12 @@ import {
 } from "@/app/api/tasks/_lib/http";
 import { newTask, taskStatuses, priorities } from "@/app/api/tasks/_lib/workflow";
 import { getIncident, recordDispatch } from "@/app/api/incidents/incident";
+import {
+  getLocalStore,
+  isLocalDemoMode,
+  LOCAL_DEMO_AUTHORITY_ID,
+  LOCAL_DEMO_WORKER_ID,
+} from "@/lib/demo/local-store";
 import { apiSuccess } from "@/lib/utils/api-response";
 import type { Task } from "@/types/database";
 
@@ -26,12 +32,76 @@ const filters = listFilters
   .strict();
 
 export function GET(request: Request) {
+  if (isLocalDemoMode()) {
+    const params = Object.fromEntries(new URL(request.url).searchParams);
+    const store = getLocalStore();
+    const filtered = store.tasks.filter((t) => {
+      if (params.destination && t.destination_id !== params.destination) return false;
+      if (params.zone && t.zone_id !== params.zone) return false;
+      if (params.status && t.status !== params.status) return false;
+      if (params.priority && t.priority !== params.priority) return false;
+      if (params.incident_id && t.incident_id !== params.incident_id) return false;
+      return true;
+    });
+    return apiSuccess(filtered, "Local demo tasks loaded", {
+      meta: { total: filtered.length, page: 1, pageSize: 100, source: "demo" },
+    });
+  }
   return handle(staff, (auth) =>
     list(auth, "tasks", filters.parse(Object.fromEntries(new URL(request.url).searchParams))),
   );
 }
 
-export function POST(request: Request) {
+export async function POST(request: Request) {
+  if (isLocalDemoMode()) {
+    const input = newTask.parse(await request.json());
+    const store = getLocalStore();
+    const now = new Date().toISOString();
+    const task: Task = {
+      id: crypto.randomUUID(),
+      destination_id: input.destination_id,
+      zone_id: input.zone_id,
+      incident_id: input.incident_id ?? null,
+      facility_id: input.facility_id ?? null,
+      recommendation_id: input.recommendation_id ?? null,
+      assigned_to: input.assigned_to ?? LOCAL_DEMO_WORKER_ID,
+      assigned_by: LOCAL_DEMO_AUTHORITY_ID,
+      title: input.title,
+      instructions: input.instructions ?? null,
+      priority: input.priority,
+      status: "pending",
+      due_at: input.due_at ?? null,
+      started_at: null,
+      completed_at: null,
+      verified_at: null,
+      verified_by: null,
+      is_demo: true,
+      created_at: now,
+      updated_at: now,
+    };
+    store.tasks.unshift(task);
+    if (task.incident_id) {
+      const incident = store.incidents.find((i) => i.id === task.incident_id);
+      if (incident && incident.status !== "resolved") {
+        const prev = incident.status;
+        incident.status = "assigned";
+        incident.updated_at = now;
+        store.incidentUpdates.push({
+          id: crypto.randomUUID(),
+          incident_id: incident.id,
+          author_id: LOCAL_DEMO_AUTHORITY_ID,
+          previous_status: prev,
+          new_status: "assigned",
+          note: `Task dispatched in local demo mode: ${task.title}`,
+          created_at: now,
+        });
+      }
+    }
+    return apiSuccess(task, "Task created (local demo)", {
+      status: 201,
+      meta: { source: "demo" },
+    });
+  }
   return handle(managers, async (auth) => {
     const input = newTask.parse(await body(request));
     const { supabase: db, user } = auth;

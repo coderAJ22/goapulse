@@ -11,6 +11,8 @@ import {
   loadExploreDataset,
 } from "@/components/explore/lib/explore-api";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "Explore Goa",
   description:

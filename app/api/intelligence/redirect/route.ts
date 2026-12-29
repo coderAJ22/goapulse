@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { apiSuccess } from "@/lib/utils/api-response";
+import { apiError, apiSuccess } from "@/lib/utils/api-response";
+import { getLocalRedirect } from "@/lib/demo/local-intelligence";
+import { isLocalDemoMode } from "@/lib/demo/local-store";
 import {
   destinationSchema,
   getViewer,
@@ -24,6 +26,13 @@ export async function GET(request: Request) {
     const query = parseQuery(request, querySchema);
     if (!query.success) return validationError(query.error);
     const { share, ...options } = query.data;
+    if (isLocalDemoMode()) {
+      const res = await getLocalRedirect({ ...options, sharePercent: share });
+      if (!res.ok) return apiError("BAD_REQUEST", res.message);
+      return apiSuccess(res.data, "Redirect scenario calculated (local demo, not saved).", {
+        meta: { source: "demo", confidence: "low" },
+      });
+    }
     const { db } = await getViewer();
     const data = await getRedirectSimulation(db, { ...options, sharePercent: share });
     return apiSuccess(data, "Redirect scenario calculated (not saved).", {

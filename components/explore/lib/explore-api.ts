@@ -13,6 +13,8 @@ import type {
   IntelligenceRecommendation,
   ZoneAnalysis,
 } from "@/types/intelligence";
+import { getLocalAnalyses, getLocalRecommendations } from "@/lib/demo/local-intelligence";
+import { getLocalStore, isLocalDemoMode } from "@/lib/demo/local-store";
 import { parseSeed } from "@/lib/intelligence/demo/seed-parser";
 import {
   buildTouristRecommendations,
@@ -73,6 +75,41 @@ function getRows<T>(tables: ReturnType<typeof parseSeed>, name: string): T[] {
 }
 
 async function buildSeedPoweredDataset(destinationSlug: string): Promise<ExploreDataset> {
+  if (isLocalDemoMode()) {
+    const store = getLocalStore();
+    const { destination, zones, snapshots, analyses, now } = await getLocalAnalyses(
+      destinationSlug,
+      { includeWeather: true }
+    );
+    const { recommendations } = await getLocalRecommendations({
+      destination: destination.slug,
+      audience: "tourist",
+      status: "active",
+      limit: 20,
+    });
+    const latestSnapshots = analyses
+      .map((z) => z.snapshot)
+      .filter((s): s is PressureSnapshot => s !== null);
+
+    return {
+      destination,
+      zones,
+      zoneAnalyses: analyses,
+      places: store.places.filter((p) => p.destination_id === destination.id),
+      facilities: store.facilities.filter((f) => f.destination_id === destination.id),
+      pressureSnapshots: latestSnapshots.length > 0 ? latestSnapshots : snapshots,
+      recommendations,
+      alerts: DEMO_PUBLIC_ALERTS,
+      provenance: {
+        isFixtureFallback: true,
+        source: "demo",
+        confidence: "low",
+        fetchedAt: now.toISOString(),
+        poweredBy: "seed+intelligence",
+        note: "Local demo mode: powered live by lib/intelligence + in-memory seed store (simulated Goa data; connect Supabase .env.local later for persistence).",
+      },
+    };
+  }
   const now = new Date();
   const seedPath = path.join(process.cwd(), "supabase", "seed.sql");
   const sql = readFileSync(seedPath, "utf8");

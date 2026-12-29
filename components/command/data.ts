@@ -31,13 +31,28 @@ export type Reading = {
 export type Suggestion = Recommendation & { is_persisted?: boolean };
 export type Point = { time: string } & Record<string, string | number | null>;
 
+interface DemoBootstrapPayload {
+  destinations: Destination[];
+  zones: Zone[];
+  places: Location[];
+  facilities: Facility[];
+  workers: Worker[];
+  incidents: Incident[];
+  tasks: Task[];
+  loaded: string;
+}
+
 export function rows<T>({ data, error }: { data: T[] | null; error: unknown }) {
   if (error || !data)
     throw new Error("Unable to load operational data. Check the connection and retry.");
   return data;
 }
 
-export async function destinations() {
+export async function destinations(localDemo = false) {
+  if (localDemo) {
+    const payload = await api<DemoBootstrapPayload>("/api/demo/bootstrap");
+    return payload.destinations;
+  }
   return rows(
     await createClient()
       .from("destinations")
@@ -48,7 +63,23 @@ export async function destinations() {
   );
 }
 
-export async function loadOperations(destination: Destination) {
+export async function loadOperations(destination: Destination, localDemo = false) {
+  if (localDemo) {
+    const payload = await api<DemoBootstrapPayload>("/api/demo/bootstrap");
+    const id = destination.id;
+    return {
+      destination,
+      incidents: payload.incidents.filter((i) => i.destination_id === id),
+      tasks: payload.tasks.filter((t) => t.destination_id === id),
+      zones: payload.zones.filter((z) => z.destination_id === id),
+      facilities: payload.facilities.filter((f) => f.destination_id === id),
+      places: payload.places,
+      workers: payload.workers.filter(
+        (w) => !w.assigned_destination_id || w.assigned_destination_id === id,
+      ),
+      loaded: payload.loaded,
+    };
+  }
   const db = createClient();
   const id = destination.id;
   const [incidents, tasks, zones, facilities, places, workers] = await Promise.all([
@@ -102,6 +133,7 @@ export type Intelligence = {
 export async function loadIntelligence(
   destination: Destination,
   zones: Zone[],
+  localDemo = false,
 ): Promise<Intelligence> {
   const query = "?destination=" + encodeURIComponent(destination.slug);
   const recommendations = (audience: string) =>
@@ -116,6 +148,20 @@ export async function loadIntelligence(
       "/api/analytics/pressure-trends" + query + "&hours=24",
     ),
   ]);
+
+  if (localDemo) {
+    const suggestions: Suggestion[] = [];
+    if (authority.status === "fulfilled") suggestions.push(...authority.value.recommendations);
+    if (tourist.status === "fulfilled") suggestions.push(...tourist.value.recommendations);
+    return {
+      readings: ranking.status === "fulfilled" ? ranking.value.zones : [],
+      suggestions,
+      points: trends.status === "fulfilled" ? trends.value.points : [],
+      demo: true,
+      stored: false,
+    };
+  }
+
   const db = createClient();
   const stored = [ranking, authority, tourist, trends].some((r) => r.status === "rejected");
   const snapshots =

@@ -3,6 +3,8 @@ import { AutoRefresh } from "@/components/intelligence/auto-refresh";
 import { IntelligenceDashboard } from "@/components/intelligence/intelligence-dashboard";
 import { SiteHeader } from "@/components/shared/site-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/shared/ui/card";
+import { getLocalOutlook } from "@/lib/demo/local-intelligence";
+import { isLocalDemoMode } from "@/lib/demo/local-store";
 import { IntelligenceError } from "@/lib/intelligence/repository";
 import { getOutlook } from "@/lib/intelligence/service";
 import { createServerSupabaseClient, isSupabaseServerConfigured } from "@/lib/supabase/server";
@@ -15,6 +17,28 @@ type LoadResult =
   | { ok: false; message: string };
 
 async function load(): Promise<LoadResult> {
+  if (isLocalDemoMode()) {
+    try {
+      const now = new Date();
+      const data = await getLocalOutlook({
+        destination: process.env.NEXT_PUBLIC_DEFAULT_DESTINATION || "goa",
+        includeWeather: true,
+        now,
+      });
+      return {
+        ok: true,
+        data: {
+          destination: data.destination,
+          is_demo: true,
+          zones: data.zones,
+        },
+        loadedAt: now.toISOString(),
+      };
+    } catch (error) {
+      console.error("[intelligence] Local demo failed to load", error);
+      return { ok: false, message: "Could not load local demo zone data." };
+    }
+  }
   if (!isSupabaseServerConfigured()) return { ok: false, message: "Supabase is not configured yet." };
   try {
     const now = new Date();
