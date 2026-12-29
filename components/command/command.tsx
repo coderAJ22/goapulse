@@ -1,24 +1,32 @@
 "use client";
 
-import Link from "next/link";
+import Image from "next/image";
+import { commandPhoto } from "@/components/command/coast";
+import "./operations.css";
 import { useCallback, useState } from "react";
 import {
+  ChevronDown,
+  CircleHelp,
+  ChevronRight,
+  PanelLeft,
   Activity,
   ChartNoAxesCombined,
   ClipboardList,
   LayoutDashboard,
   Map,
-  MapPin,
+  TreePalm,
   Plus,
   RefreshCw,
   Siren,
 } from "lucide-react";
-import { BrandMark } from "@/components/shared/brand-mark";
+import { CommandHeader } from "./command-header";
+import { WorkspaceSearch } from "./workspace-search";
 import { Button } from "@/components/shared/ui/button";
 import { DataSourceBadge } from "@/components/shared/data-source-badge";
-import { SignOut } from "@/components/command/access";
+
 import { useResource } from "@/components/command/client";
 import {
+  isOpen,
   destinations,
   loadOperations,
   loadIntelligence,
@@ -74,63 +82,37 @@ export function Command({
   const destination =
     list.find((d) => d.id === choice) || list.find((d) => d.id === assignedDestination) || list[0];
   return (
-    <div className="min-h-dvh text-sm tabular-nums">
-      <header className="border-b bg-surface">
-        <div className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <Link href="/" className="flex">
-              <BrandMark />
-            </Link>
-            <span className="border-l pl-3 font-medium text-muted-foreground">Command</span>
-          </div>
-          <div className="flex grow items-center justify-end gap-3 sm:gap-5">
-            {destination && (
-              <label className="flex items-center gap-1.5 font-medium">
-                <MapPin className="text-primary" size={16} />
-                <select
-                  aria-label="Destination"
-                  className="max-w-36 bg-transparent py-2"
-                  value={destination.id}
-                  onChange={(e) => setChoice(e.target.value)}
-                >
-                  {list.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <div className="hidden items-center gap-2 border-l pl-5 sm:flex">
-              <span className="grid size-8 place-content-center rounded-full bg-teal-50 text-xs font-semibold text-teal-800">
-                {name
-                  .split(" ")
-                  .slice(0, 2)
-                  .map((n) => n[0])
-                  .join("")
-                  .toUpperCase()}
-              </span>
-              <span className="max-w-48 truncate text-xs font-medium">{name}</span>
-            </div>
-            <SignOut compact />
-          </div>
+    <div className="ops min-h-dvh text-sm tabular-nums">
+      <CommandHeader name={name} />
+      {result.error && (
+        <div className="ops-not-ready">
+          <Notice error={result.error} retry={() => setVersion((v) => v + 1)} />
         </div>
-      </header>
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <Notice error={result.error} retry={() => setVersion((v) => v + 1)} />
-        {destination ? (
-          <Workspace key={destination.id} destination={destination} total={list.length} />
-        ) : (
-          !result.error && (
+      )}
+      {destination ? (
+        <Workspace key={destination.id} destination={destination} list={list} choose={setChoice} />
+      ) : (
+        !result.error && (
+          <div className="ops-not-ready">
             <Empty>{result.loading ? "Loading destinations…" : "No active destinations."}</Empty>
-          )
-        )}
-      </div>
+          </div>
+        )
+      )}
     </div>
   );
 }
 
-function Workspace({ destination, total }: { destination: Destination; total: number }) {
+function Workspace({
+  destination,
+  list,
+  choose,
+}: {
+  destination: Destination;
+  list: Destination[];
+  choose: (id: string) => void;
+}) {
+  const [menu, setMenu] = useState(false);
+  const [guide, setGuide] = useState(false);
   const [tab, setTab] = useState<Tab>("Overview");
   const [panel, setPanel] = useState<Panel>();
   const [version, setVersion] = useState(0);
@@ -166,80 +148,265 @@ function Workspace({ destination, total }: { destination: Destination; total: nu
     data?.tasks.some((t) => t.is_demo) ||
     intel.data?.demo ||
     intel.data?.readings.some((r) => r.snapshot?.is_demo);
+  function navigate(next: Tab) {
+    setTab(next);
+    setMenu(false);
+    setMessage("");
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+  const openCount = data?.incidents.filter(isOpen).length;
+  const current = destination.name + ", " + destination.country;
+  const destinationPicker =
+    list.length > 1 ? (
+      <label className="ops-picker">
+        <TreePalm size={18} strokeWidth={2.6} />
+        <select
+          aria-label="Destination"
+          value={destination.id}
+          onChange={(e) => choose(e.target.value)}
+        >
+          {list.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.name}, {d.country}
+            </option>
+          ))}
+        </select>
+        <ChevronDown size={16} />
+      </label>
+    ) : (
+      <span className="ops-picker">
+        <TreePalm size={18} strokeWidth={2.6} />
+        {current}
+      </span>
+    );
+  const sectionLinks = (
+    <nav aria-label="Command sections">
+      {tabs.map(([key, Icon]) => (
+        <button
+          type="button"
+          key={key}
+          aria-label={key}
+          aria-current={key === tab ? "page" : undefined}
+          onClick={() => navigate(key)}
+        >
+          <Icon size={19} strokeWidth={1.85} />
+          {key}
+          {key === "Incidents" && !!openCount && (
+            <span className="ops-count" title="Open incidents">
+              {openCount}
+            </span>
+          )}
+        </button>
+      ))}
+    </nav>
+  );
+  const overview = tab === "Overview";
+  const banner = destination.slug === "goa" ? "/images/explore/agonda-beach.jpg" : null;
+  const help = (
+    <button
+      className="ops-help"
+      onClick={() => {
+        setMenu(false);
+        setGuide(true);
+      }}
+    >
+      <CircleHelp size={18} />
+      Pressure guide
+      <ChevronRight size={15} />
+    </button>
+  );
+  const timing = (
+    <div className="ops-time">
+      {data && (
+        <span>
+          Updated{" "}
+          {new Date(data.loaded).toLocaleTimeString("en-IN", {
+            hour: "2-digit",
+            minute: "2-digit",
+            timeZone: destination.timezone,
+            timeZoneName: "short",
+          })}
+        </span>
+      )}
+      {intel.data?.stored && ["Map", "Overview", "Intelligence", "Analytics"].includes(tab) && (
+        <span>Using stored intelligence</span>
+      )}
+    </div>
+  );
+  const busy = loading || intel.loading;
+  const refreshButton = (
+    <button
+      type="button"
+      onClick={refresh}
+      aria-label="Refresh"
+      title="Refresh"
+      className="ops-refresh"
+      disabled={busy}
+    >
+      <RefreshCw size={17} className={busy ? "animate-spin" : ""} />
+    </button>
+  );
+  const newTask = (
+    <Button className="ops-new" disabled={!data} onClick={() => dispatch()}>
+      <Plus size={19} strokeWidth={2.4} />
+      New task
+    </Button>
+  );
   return (
     <>
-      <nav aria-label="Command sections" className="flex gap-5 overflow-x-auto border-b sm:gap-7">
-        {tabs.map(([key, Icon]) => (
-          <button
-            key={key}
-            aria-current={key === tab ? "page" : undefined}
-            onClick={() => {
-              setTab(key);
-              setMessage("");
-            }}
-            className={
-              "flex shrink-0 items-center gap-2 border-b-2 py-4 font-medium " +
-              (key === tab
-                ? "border-primary! text-primary"
-                : "border-transparent! text-muted-foreground hover:text-foreground")
-            }
-          >
-            <Icon size={16} />
-            {key}
-          </button>
-        ))}
-      </nav>
-      <main className="space-y-5 py-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">{titles[tab]}</h1>
-            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      <section className="ops-hero" data-compact={!overview} aria-labelledby="command-title">
+        {banner && (
+          <div className="ops-beach">
+            <Image src={commandPhoto(banner)} fill sizes="80vw" alt="" priority />
+          </div>
+        )}
+        <div className="ops-hero-inner">
+          <div className="ops-intro">
+            <div className="ops-tags">
+              {destinationPicker}
               {demo && <DataSourceBadge source="demo" />}
-              {data && (
-                <span>
-                  Updated{" "}
-                  {new Date(data.loaded).toLocaleTimeString("en-IN", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                    timeZoneName: "short",
-                  })}
-                </span>
+            </div>
+            <h1 id="command-title">
+              {overview ? (
+                <>
+                  Command <span>Centre</span>
+                </>
+              ) : (
+                titles[tab]
               )}
-              {intel.data?.stored && ["Map", "Overview", "Intelligence", "Analytics"].includes(tab) && (
-                <span>· Using stored intelligence</span>
-              )}
+            </h1>
+            {overview && (
+              <>
+                <p>Monitor zone pressure, manage incidents and coordinate field teams.</p>
+                <WorkspaceSearch {...{ data, onIncident, onTask, onZone }} />
+              </>
+            )}
+          </div>
+          {overview && destination.slug === "goa" && (
+            <div className="ops-signature" aria-hidden="true">
+              Smarter Tourism.
+              <br />A Better Goa.
+              <svg viewBox="0 0 222 24" fill="none">
+                <path
+                  d="M3 21Q118 -3 218 7Q140 1 32 20"
+                  fill="currentColor"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </div>
+          )}
+        </div>
+      </section>
+      <main className="ops-main" data-overview={overview}>
+        <aside className="ops-rail">
+          {newTask}
+          {sectionLinks}
+          <div className="ops-rail-end">
+            {help}
+            <div className="ops-updated">
+              {timing}
+              {refreshButton}
             </div>
           </div>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={refresh} disabled={loading || intel.loading}>
-              <RefreshCw size={15} className={loading || intel.loading ? "animate-spin" : ""} />
-              Refresh
-            </Button>
-            <Button disabled={!data} onClick={() => dispatch()}>
-              <Plus size={17} />
-              New task
-            </Button>
+        </aside>
+        <div className="ops-mobile">
+          <button
+            onClick={() => setMenu(true)}
+            aria-label="Command menu"
+            aria-haspopup="dialog"
+            aria-expanded={menu}
+          >
+            <PanelLeft size={18} />
+            {tab}
+            <ChevronDown size={16} />
+          </button>
+          <div className="ops-actions">
+            {refreshButton}
+            {newTask}
           </div>
         </div>
-        <Notice error={error || intel.error} retry={refresh} />
-        {message && (
-          <p role="status" className="rounded-md bg-teal-50 p-3 text-teal-900">
-            {message}
-          </p>
+        {menu && (
+          <Drawer title="Command" close={() => setMenu(false)}>
+            <div className="ops-sheet">
+              {sectionLinks}
+              {help}
+              {timing}
+            </div>
+          </Drawer>
         )}
-        {!data && loading && <p role="status">Loading operations…</p>}
+        {guide && (
+          <Drawer title="Pressure guide" close={() => setGuide(false)}>
+            <p className="leading-6">
+              Zone pressure measures the strain on a destination using occupancy, incident, facility
+              and traffic data. Select a zone on the map to check the source, time and confidence of
+              its latest reading.
+            </p>
+            <dl>
+              {[
+                ["Low", "0–29"],
+                ["Moderate", "30–49"],
+                ["Elevated", "50–69"],
+                ["High", "70–84"],
+                ["Critical", "85–100"],
+              ].map(([level, range]) => (
+                <div key={level} className="flex items-center justify-between border-b py-4">
+                  <dt className="flex items-center gap-2">
+                    <i className="ops-dot" data-level={level.toLowerCase()} />
+                    {level}
+                  </dt>
+                  <dd>{range}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="leading-6 text-muted-foreground">
+              A dash means no score is available. Demo readings describe the pilot scenario and do
+              not indicate current conditions.
+            </p>
+            <Button
+              onClick={() => {
+                setGuide(false);
+                navigate("Intelligence");
+              }}
+            >
+              View intelligence
+              <ChevronRight size={16} />
+            </Button>
+          </Drawer>
+        )}
+        {(error || intel.error || message || (!data && loading)) && (
+          <div className="ops-notices">
+            <Notice error={error || intel.error} retry={refresh} />
+            {message && (
+              <p role="status" className="rounded-md bg-teal-50 p-3 text-teal-900">
+                {message}
+              </p>
+            )}
+            {!data && loading && <p role="status">Loading operations…</p>}
+          </div>
+        )}
         {data && (
           <>
             {tab === "Overview" && (
-              <Overview {...{ data, total, onIncident, onTask, onZone, setTab }} intel={intel.data} />
+              <Overview
+                {...{ data, onIncident, onTask, onZone }}
+                banner={banner}
+                setTab={navigate}
+                intel={intel.data}
+              />
             )}
-            {tab === "Map" && <Monitor {...{ data, onZone, onIncident }} intel={intel.data} />}
-            {tab === "Intelligence" && (
-              <IntelligenceCentre {...{ data, dispatch, onZone }} intel={intel.data} />
+            {!overview && (
+              <div className="ops-content">
+                {tab === "Map" && <Monitor {...{ data, onZone, onIncident }} intel={intel.data} />}
+                {tab === "Intelligence" && (
+                  <IntelligenceCentre {...{ data, dispatch, onZone }} intel={intel.data} />
+                )}
+                {tab === "Incidents" && <Incidents data={data} onIncident={onIncident} />}
+                {tab === "Tasks" && <Tasks data={data} onTask={onTask} />}
+                {tab === "Analytics" && <Analytics data={data} intel={intel.data} />}
+              </div>
             )}
-            {tab === "Incidents" && <Incidents data={data} onIncident={onIncident} />}
-            {tab === "Tasks" && <Tasks data={data} onTask={onTask} />}
-            {tab === "Analytics" && <Analytics data={data} intel={intel.data} />}
             {panel && (
               <Drawer
                 key={panel.kind + ("id" in panel ? panel.id : "")}
@@ -247,7 +414,11 @@ function Workspace({ destination, total }: { destination: Destination; total: nu
                 close={() => setPanel(undefined)}
               >
                 {panel.kind === "zone" && (
-                  <ZoneDetail {...{ data, dispatch, onIncident }} intel={intel.data} id={panel.id} />
+                  <ZoneDetail
+                    {...{ data, dispatch, onIncident }}
+                    intel={intel.data}
+                    id={panel.id}
+                  />
                 )}
                 {panel.kind === "incident" && (
                   <IncidentDetail {...{ data, dispatch, onTask, refresh }} id={panel.id} />

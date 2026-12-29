@@ -41,7 +41,11 @@ export function Source({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-      <DataSourceBadge source={item.source} confidence={item.confidence} className="px-2 text-[11px]" />
+      <DataSourceBadge
+        source={item.source}
+        confidence={item.confidence}
+        className="px-2 text-[11px]"
+      />
       {item.is_demo && item.source !== "demo" && <Badge variant="warning">Demo</Badge>}
       <span>{formatTimestamp(item.recorded_at || item.created_at)}</span>
     </div>
@@ -169,4 +173,4 @@ export function Drawer({
 }
 export const head =
   "bg-surface-muted text-left text-xs font-medium text-muted-foreground [&_th]:whitespace-nowrap [&_th]:px-4 [&_th]:py-3 [&_th]:font-medium";
-export const row = "border-t hover:bg-teal-50/40 [&_td]:px-4 [&_td]:py-3";
+export const row = "border-t hover:bg-blue-50/40 [&_td]:px-4 [&_td]:py-3";

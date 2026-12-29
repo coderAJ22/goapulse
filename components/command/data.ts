@@ -20,7 +20,7 @@ export type TaskDetail = {
   evidence: TaskEvidence[];
 };
 export type Worker = Pick<Profile, "id" | "full_name" | "email" | "assigned_destination_id">;
-export type Location = Pick<Place, "id" | "name" | "zone_id" | "lat" | "lng">;
+export type Location = Pick<Place, "id" | "name" | "zone_id" | "lat" | "lng" | "image_url">;
 export type Reading = {
   zone_id: string;
   snapshot: PressureSnapshot | null;
@@ -62,7 +62,11 @@ export async function loadOperations(destination: Destination) {
       .order("name")
       .returns<Zone[]>(),
     db.from("facilities").select("*").eq("destination_id", id).order("name").returns<Facility[]>(),
-    db.from("places").select("id,name,zone_id,lat,lng").eq("destination_id", id).returns<Location[]>(),
+    db
+      .from("places")
+      .select("id,name,zone_id,lat,lng,image_url")
+      .eq("destination_id", id)
+      .returns<Location[]>(),
     db
       .from("profiles")
       .select("id,full_name,email,assigned_destination_id")
@@ -77,7 +81,9 @@ export async function loadOperations(destination: Destination) {
     zones: rows(zones),
     facilities: rows(facilities),
     places: rows(places),
-    workers: rows(workers).filter((w) => !w.assigned_destination_id || w.assigned_destination_id === id),
+    workers: rows(workers).filter(
+      (w) => !w.assigned_destination_id || w.assigned_destination_id === id,
+    ),
     loaded: new Date().toISOString(),
   };
 }
@@ -93,7 +99,10 @@ export type Intelligence = {
 
 // Prefer the Intelligence service. If it is absent, display stored outputs verbatim.
 // Never fill gaps with newly calculated scores or locally generated advice.
-export async function loadIntelligence(destination: Destination, zones: Zone[]): Promise<Intelligence> {
+export async function loadIntelligence(
+  destination: Destination,
+  zones: Zone[],
+): Promise<Intelligence> {
   const query = "?destination=" + encodeURIComponent(destination.slug);
   const recommendations = (audience: string) =>
     api<{ recommendations: Suggestion[] }>(
@@ -103,7 +112,9 @@ export async function loadIntelligence(destination: Destination, zones: Zone[]):
     api<{ zones: Reading[] }>("/api/intelligence/zones" + query),
     recommendations("authority"),
     recommendations("tourist"),
-    api<{ points: Point[]; is_demo: boolean }>("/api/analytics/pressure-trends" + query + "&hours=24"),
+    api<{ points: Point[]; is_demo: boolean }>(
+      "/api/analytics/pressure-trends" + query + "&hours=24",
+    ),
   ]);
   const db = createClient();
   const stored = [ranking, authority, tourist, trends].some((r) => r.status === "rejected");

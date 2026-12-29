@@ -1,8 +1,8 @@
 import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
-import { Expand, Layers3 } from "lucide-react";
+import { Expand, Layers3, MapPin, ChartArea } from "lucide-react";
 import { Card } from "@/components/shared/ui/card";
-import { Button } from "@/components/shared/ui/button";
+
 import { isOpen, type Intelligence, type Operations } from "@/components/command/data";
 import { label, Filter, Empty } from "@/components/command/ui";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -12,7 +12,6 @@ const MapView = dynamic(() => import("@/components/command/map").then((m) => m.M
   loading: () => <p className="p-6 text-muted-foreground">Loading map…</p>,
 });
 const levels = ["low", "moderate", "elevated", "high", "critical"];
-const dots = ["bg-green-700", "bg-blue-600", "bg-yellow-600", "bg-orange-700", "bg-red-700"];
 
 export function Monitor({
   data,
@@ -27,6 +26,7 @@ export function Monitor({
   onIncident: (id: string) => void;
   onZone: (id: string) => void;
 }) {
+  const [heat, setHeat] = useState(false);
   const [zone, setZone] = useState("");
   const [pressure, setPressure] = useState("");
   const [showIncidents, setIncidents] = useState(!expand);
@@ -36,7 +36,8 @@ export function Monitor({
     const zones = data.zones.filter(
       (z) =>
         (!zone || z.id === zone) &&
-        (!pressure || readings.find((r) => r.zone_id === z.id)?.snapshot?.pressure_level === pressure),
+        (!pressure ||
+          readings.find((r) => r.zone_id === z.id)?.snapshot?.pressure_level === pressure),
     );
     const includes = (item: { zone_id: string }) => zones.some((z) => z.id === item.zone_id);
     return {
@@ -47,16 +48,32 @@ export function Monitor({
     };
   }, [data, intel, zone, pressure, showIncidents, showFacilities]);
   return (
-    <Card className="flex min-w-0 flex-col overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+    <Card
+      className="ops-map flex min-w-0 flex-col overflow-hidden"
+      data-mini={!!expand}
+      data-heat={heat}
+    >
+      <div
+        className={
+          expand
+            ? "ops-bar"
+            : "flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3"
+        }
+      >
         {expand ? (
-          <>
-            <h2 className="font-semibold">Destination map</h2>
-            <Button variant="outline" size="sm" onClick={expand}>
-              <Expand size={14} />
-              Expand
-            </Button>
-          </>
+          <div className="ops-map-tools" role="group" aria-label="Destination map">
+            <button aria-pressed={!heat} onClick={() => setHeat(false)}>
+              <MapPin size={17} />
+              Map view
+            </button>
+            <button aria-pressed={heat} onClick={() => setHeat(true)}>
+              <ChartArea size={17} />
+              Heatmap
+            </button>
+            <button aria-label="Expand map" title="Expand map" onClick={expand}>
+              <Expand size={16} />
+            </button>
+          </div>
         ) : (
           <>
             <div className="flex w-full flex-wrap gap-2 sm:w-auto">
@@ -72,7 +89,7 @@ export function Monitor({
               <Layers3 size={16} />
               <label className="flex items-center gap-2">
                 <input
-                  className="size-4 accent-teal-700"
+                  className="size-4 accent-primary"
                   type="checkbox"
                   checked={showIncidents}
                   onChange={(e) => setIncidents(e.target.checked)}
@@ -82,7 +99,7 @@ export function Monitor({
               </label>
               <label className="flex items-center gap-2">
                 <input
-                  className="size-4 accent-teal-700"
+                  className="size-4 accent-primary"
                   type="checkbox"
                   checked={showFacilities}
                   onChange={(e) => setFacilities(e.target.checked)}
@@ -98,13 +115,20 @@ export function Monitor({
         {!layers.zones.length && (pressure || zone) ? (
           <Empty>No zones match these filters.</Empty>
         ) : (
-          <MapView {...layers} destination={data.destination} onZone={onZone} onIncident={onIncident} />
+          <MapView
+            overview={!!expand}
+            {...layers}
+            destination={data.destination}
+            onZone={onZone}
+            onIncident={onIncident}
+          />
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t px-4 py-3 text-xs text-muted-foreground">
-        {levels.map((level, i) => (
+      {heat && <p className="ops-heat-note">Colour shows pressure at each zone centre.</p>}
+      <div className="ops-key">
+        {levels.map((level) => (
           <span key={level} className="flex items-center gap-1.5">
-            <span className={"size-2.5 rounded-full " + dots[i]} />
+            <i className="ops-dot" data-level={level} />
             {label(level)}
           </span>
         ))}
@@ -129,7 +153,8 @@ export function Monitor({
                   className="flex w-full items-center justify-between gap-2 rounded-md p-2 text-left hover:bg-surface-muted"
                   onClick={() => onZone(z.id)}
                 >
-                  {z.name} {s ? <StatusBadge level={s.pressure_level} score={s.pressure_score} /> : "—"}
+                  {z.name}{" "}
+                  {s ? <StatusBadge level={s.pressure_level} score={s.pressure_score} /> : "—"}
                 </button>
               );
             })}
