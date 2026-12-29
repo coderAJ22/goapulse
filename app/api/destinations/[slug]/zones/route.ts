@@ -1,8 +1,5 @@
 import { apiError, apiSuccess } from "@/lib/utils/api-response";
-import {
-  createServerSupabaseClient,
-  isSupabaseServerConfigured,
-} from "@/lib/supabase/server";
+import { createServerDb } from "@/lib/db/server";
 import { mapDatabaseError, slugSchema } from "@/lib/utils/validation";
 import type { Destination, PressureSnapshot, Zone } from "@/types/database";
 
@@ -11,22 +8,15 @@ interface RouteContext {
 }
 
 export async function GET(_request: Request, context: RouteContext) {
-  if (!isSupabaseServerConfigured()) {
-    return apiError(
-      "SERVICE_UNAVAILABLE",
-      "Supabase environment variables are not configured yet."
-    );
-  }
-
   const { slug } = await context.params;
   const parsedSlug = slugSchema.safeParse(slug);
   if (!parsedSlug.success) {
     return apiError("BAD_REQUEST", "Invalid destination slug.");
   }
 
-  const supabase = await createServerSupabaseClient();
+  const db = await createServerDb();
 
-  const { data: destination, error: destinationError } = await supabase
+  const { data: destination, error: destinationError } = await db
     .from("destinations")
     .select("id, is_demo")
     .eq("slug", parsedSlug.data)
@@ -42,14 +32,14 @@ export async function GET(_request: Request, context: RouteContext) {
   }
 
   const [zonesResult, snapshotsResult] = await Promise.all([
-    supabase
+    db
       .from("zones")
       .select("*")
       .eq("destination_id", destination.id)
       .eq("is_active", true)
       .order("name", { ascending: true })
       .returns<Zone[]>(),
-    supabase
+    db
       .from("pressure_snapshots")
       .select("*")
       .eq("destination_id", destination.id)

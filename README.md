@@ -15,11 +15,10 @@ PlacePulse is an AI-powered Destination Intelligence and Management Ecosystem co
 
 - **Next.js 15** (App Router) + **TypeScript** (`strict`)
 - **Tailwind CSS v4** + **shadcn/ui** pattern (`components/shared/ui/`)
-- **Supabase** (PostgreSQL, Auth, Storage)
+- **PGlite** (PostgreSQL running inside the app; data stays in `.data/`)
 - **Leaflet + OpenStreetMap** (maps, client-only dynamic import)
 - **Recharts** (analytics visualizations)
 - **Zod** (request validation)
-- **Vercel** (deployment)
 
 ## Quick Start for Teammates
 
@@ -31,9 +30,8 @@ cd placepulse
 # 2. Install dependencies
 npm install
 
-# 3. Configure environment variables
+# 3. Optional settings (the defaults work without this file)
 cp .env.example .env.local
-# Ask Member 4 (Platform) for the shared Supabase dev credentials
 
 # 4. Create your feature branch (see docs/MODULE_OWNERSHIP.md)
 git checkout -b feat/<your-module>
@@ -47,13 +45,22 @@ Open `http://localhost:3000` (and verify `http://localhost:3000/api/health`).
 ### Windows PowerShell Note
 If `npm` is blocked by PowerShell execution policy, use `npm.cmd` and `npx.cmd` instead.
 
-## Database Setup (Member 4 / Shared Supabase)
+## Local Database
 
-1. Create a Supabase project.
-2. Run `supabase/migrations/0001_initial_schema.sql` in the SQL Editor (or via Supabase CLI).
-3. Run `supabase/seed.sql` to load clearly labeled **demo** data for Goa (`is_demo = true`).
-4. Create Storage buckets: `incident-photos`, `task-evidence`, `place-media`.
-5. Add the Supabase URL, anon key, and server-only service role key to `.env.local` (and Vercel project env vars).
+There is nothing to install or configure. The first request creates the database in `.data/`, which takes about 10 seconds, and fills it with demo data: `database/seed.sql` plus the generated Goa dataset.
+
+| Account | Role |
+| --- | --- |
+| `tourist@placepulse.local` | tourist |
+| `authority@placepulse.local` | authority (Command) |
+| `field@placepulse.local`, `field2@placepulse.local` | field worker (Field) |
+
+The password for all four is `placepulse-demo`. Set `DEMO_PASSWORD` in `.env.local` before the first start to change it.
+
+- **Start again with fresh data:** stop the app, then run `npm run db:reset -- --yes`. This deletes everything saved in `.data/`.
+- **One app at a time:** a second app or script using the same `.data/` folder is refused.
+- **Each laptop has its own data.** To share one demo, run the app on one laptop and open its network address on the others. Anyone on that network can then reach it.
+- **Not for Vercel:** serverless hosting does not keep local files, so accounts and reports would be lost.
 
 ## Team Documentation (Read First)
 
@@ -61,7 +68,7 @@ If `npm` is blocked by PowerShell execution policy, use `npm.cmd` and `npx.cmd` 
 - [`DEVELOPMENT_STATUS.md`](./DEVELOPMENT_STATUS.md) — Team progress & blocker tracker
 - [`docs/PROJECT_RULES.md`](./docs/PROJECT_RULES.md) — Stack, security, naming & git rules
 - [`docs/MODULE_OWNERSHIP.md`](./docs/MODULE_OWNERSHIP.md) — Ownership boundaries for all 4 developers
-- [`docs/DATABASE_SCHEMA.md`](./docs/DATABASE_SCHEMA.md) — 12-table PostgreSQL schema & RLS summary
+- [`docs/DATABASE_SCHEMA.md`](./docs/DATABASE_SCHEMA.md) — PostgreSQL schema & RLS summary
 - [`docs/API_CONTRACTS.md`](./docs/API_CONTRACTS.md) — Shared response envelope & endpoint contracts
 - [`docs/DESIGN_SYSTEM.md`](./docs/DESIGN_SYSTEM.md) — Design tokens, typography & shared components
 

@@ -47,16 +47,26 @@ Standard `error.code` values: `BAD_REQUEST`, `VALIDATION_ERROR`, `UNAUTHORIZED`,
 ### 0. System (Owner: Member 4)
 | Method | Endpoint | Auth | Purpose |
 | --- | --- | --- | --- |
-| `GET` | `/api/health` | Public | App status & Supabase config check |
+| `GET` | `/api/health` | Public | App status & configuration check |
 
 ### 1. Authentication (Owner: Member 4)
 | Method | Endpoint | Auth | Purpose |
 | --- | --- | --- | --- |
-| `GET` | `/api/auth/me` | Required | Return current Supabase user + `profiles` row |
+| `GET` | `/api/auth/me` | Required | Return current user + `profiles` row |
 | `POST` | `/api/auth/signout` | Required | Clear session cookies |
 | `PATCH` | `/api/auth/profile` | Required | Update own `full_name`, `phone`, `avatar_url` (never `role`) |
 
-*Note: Email/password or OAuth sign-in uses Supabase Auth client directly, backed by cookie refresh in `middleware.ts`.*
+**Local platform routes**
+
+| Method | Endpoint | Auth | Purpose |
+| --- | --- | --- | --- |
+| `POST` | `/api/auth/signin` | Public | `{ email, password }`; sets the session cookie |
+| `POST` | `/api/auth/signup` | Public | `{ email, password, full_name? }`; always a tourist |
+| `GET` | `/api/zones` | Public | Every active zone |
+| `GET` | `/api/command/workspace?destination=<id>` | authority, admin | Zones, facilities, places and field workers |
+| `GET` | `/api/command/stored?destination=<id>` | authority, admin | Saved readings and advice, used if Intelligence fails |
+| `POST` | `/api/tasks/[id]/photo` | Assigned worker, authority, admin | Form field `photo`; returns the path for the evidence request |
+| `GET` | `/api/files/[bucket]/[...path]` | By file access rules | Opens an uploaded file |
 
 ### 2. Destinations (Owner: Member 4)
 | Method | Endpoint | Auth | Purpose |

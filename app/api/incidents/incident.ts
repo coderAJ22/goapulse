@@ -13,13 +13,13 @@ export const change = z
   .refine((value) => !!(value.status || value.severity || value.note));
 
 export async function getIncident(auth: Session, id: string) {
-  let query = auth.supabase.from("incidents").select("*").eq("id", id);
+  let query = auth.db.from("incidents").select("*").eq("id", id);
   if (auth.role === "tourist") query = query.eq("reporter_id", auth.user.id);
   return read(await query.maybeSingle<Incident>());
 }
 
 export async function updateIncident(
-  { supabase, user }: Session,
+  { db, user }: Session,
   before: Incident,
   patch: z.infer<typeof change>,
 ) {
@@ -27,7 +27,7 @@ export async function updateIncident(
   const severity = patch.severity ?? before.severity;
   if (status !== before.status && ["resolved", "dismissed"].includes(status)) {
     const open = read(
-      await supabase
+      await db
         .from("tasks")
         .select("id")
         .eq("incident_id", before.id)
@@ -40,7 +40,7 @@ export async function updateIncident(
         "Verify or cancel all linked tasks before closing this incident.",
       );
   }
-  const result = await supabase
+  const result = await db
     .from("incidents")
     .update({
       status,
@@ -62,16 +62,16 @@ export async function updateIncident(
   ]
     .filter(Boolean)
     .join(" ");
-  const audit = await supabase.from("incident_updates").insert({
+  const audit = await db.from("incident_updates").insert({
     incident_id: before.id,
     author_id: user.id,
     previous_status: before.status,
     new_status: status,
     note: note || null,
   });
-  // PostgREST calls are independent transactions. Avoid overwriting someone else's subsequent update.
+  // Each query is its own transaction. Avoid overwriting someone else's subsequent update.
   if (audit.error) {
-    const undo = await supabase
+    const undo = await db
       .from("incidents")
       .update({ status: before.status, severity: before.severity, resolved_at: before.resolved_at })
       .eq("id", before.id)
@@ -88,7 +88,7 @@ export async function updateIncident(
   return updated;
 }
 
-// Keep dispatch and the reporter-visible timeline in sync across two PostgREST writes.
+// Keep dispatch and the reporter-visible timeline in sync across two separate writes.
 export async function recordDispatch(auth: Session, incident: Incident, task: Task, before?: Task) {
   try {
     await updateIncident(auth, incident, {
@@ -96,7 +96,7 @@ export async function recordDispatch(auth: Session, incident: Incident, task: Ta
       note: (before?.assigned_to ? "Field task reassigned: " : "Field task assigned: ") + task.title,
     });
   } catch (error) {
-    const tasks = auth.supabase.from("tasks");
+    const tasks = auth.db.from("tasks");
     const undo = before
       ? tasks.update({ assigned_to: before.assigned_to, assigned_by: before.assigned_by })
       : tasks.delete();

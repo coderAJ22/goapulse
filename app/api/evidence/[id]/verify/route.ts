@@ -21,7 +21,7 @@ export function PATCH(request: Request, context: Context) {
   return handle(managers, async (auth) => {
     const id = uuid.parse((await context.params).id);
     const input = decision.parse(await body(request));
-    const db = auth.supabase;
+    const { db } = auth;
     const item = read(
       await db.from("task_evidence").select("*").eq("id", id).maybeSingle<TaskEvidence>(),
     );

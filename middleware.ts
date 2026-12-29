@@ -1,16 +1,17 @@
-import type { NextRequest } from "next/server";
-import { updateSession } from "@/lib/supabase/middleware";
+import { NextResponse, type NextRequest } from "next/server";
+import { SESSION_COOKIE } from "@/lib/db/session-cookie";
 
-export async function middleware(request: NextRequest) {
-  return updateSession(request);
+/**
+ * Sends signed-out visitors from staff pages to the login page. This only looks
+ * for a session cookie; the pages and APIs check the session and role themselves.
+ */
+export function middleware(request: NextRequest) {
+  if (request.cookies.has(SESSION_COOKIE)) return NextResponse.next();
+  const loginUrl = request.nextUrl.clone();
+  loginUrl.pathname = "/login";
+  loginUrl.search = "";
+  loginUrl.searchParams.set("next", request.nextUrl.pathname);
+  return NextResponse.redirect(loginUrl);
 }
 
-export const config = {
-  matcher: [
-    /*
-     * Refresh Supabase auth cookies on page and API requests while skipping
-     * static assets and image files.
-     */
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
-  ],
-};
+export const config = { matcher: ["/command/:path*", "/field/:path*"] };

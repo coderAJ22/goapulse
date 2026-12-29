@@ -1,5 +1,5 @@
 import { apiSuccess } from "@/lib/utils/api-response";
-import { requireAuth } from "@/lib/supabase/auth";
+import { requireAuth } from "@/lib/db/auth";
 import {
   mapDatabaseError,
   parseJsonBody,
@@ -36,7 +36,7 @@ export async function PATCH(request: Request) {
     );
   }
 
-  const { data: profile, error } = await auth.supabase
+  const { data: profile, error } = await auth.db
     .from("profiles")
     .update(updatePayload)
     .eq("id", auth.user.id)

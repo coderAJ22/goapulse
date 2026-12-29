@@ -20,19 +20,13 @@ export function POST(request: Request, context: Context) {
     if (input.media_url) {
       if (!isPhotoPath(input.media_url, auth.user.id, task.id))
         throw new OperationError("VALIDATION_ERROR", "Invalid task photo path.");
-      const file = await auth.supabase.storage.from("task-evidence").info(input.media_url);
-      if (file.error || !file.data)
-        throw new OperationError("VALIDATION_ERROR", "The uploaded photo is unavailable.");
-      if (
-        !["image/jpeg", "image/png", "image/webp"].includes(
-          file.data.contentType ?? file.data.metadata?.mimetype ?? "",
-        ) ||
-        (file.data.size ?? file.data.metadata?.size ?? Infinity) > 5 * 1024 * 1024
-      )
+      const file = await auth.db.files.info("task-evidence", input.media_url);
+      if (!file) throw new OperationError("VALIDATION_ERROR", "The uploaded photo is unavailable.");
+      if (!["image/jpeg", "image/png", "image/webp"].includes(file.contentType) || file.size > 5 * 1024 * 1024)
         throw new OperationError("VALIDATION_ERROR", "Use a JPEG, PNG or WebP up to 5 MB.");
     }
     const item = read(
-      await auth.supabase
+      await auth.db
         .from("task_evidence")
         .insert({
           ...input,

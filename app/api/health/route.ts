@@ -1,5 +1,5 @@
 import { apiSuccess } from "@/lib/utils/api-response";
-import { getPlatformEnvStatus } from "@/lib/supabase/env";
+import { getPlatformEnvStatus } from "@/lib/db/env";
 
 export async function GET() {
   const envStatus = getPlatformEnvStatus();
@@ -9,7 +9,6 @@ export async function GET() {
       service: "placepulse",
       status: "ok",
       environment: process.env.NODE_ENV ?? "development",
-      supabaseConfigured: envStatus.supabasePublicConfigured,
       platform: envStatus,
       pilotDestination: envStatus.defaultDestination,
     },

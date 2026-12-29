@@ -21,7 +21,7 @@ import type { Task, TaskEvidence } from "@/types/database";
 export function GET(_: Request, context: Context) {
   return handle(staff, async (auth) => {
     const task = await getTask(auth, uuid.parse((await context.params).id));
-    const db = auth.supabase;
+    const { db } = auth;
     const [incident, facility, evidence] = await Promise.all([
       task.incident_id && db.from("incidents").select("*").eq("id", task.incident_id).maybeSingle(),
       task.facility_id && db.from("facilities").select("*").eq("id", task.facility_id).maybeSingle(),
@@ -47,7 +47,7 @@ export function PATCH(request: Request, context: Context) {
     const task = await getTask(auth, uuid.parse((await context.params).id));
     if (!canTransition(task, status, auth.role, auth.user.id))
       throw new OperationError("FORBIDDEN", "You cannot make this status change.");
-    const db = auth.supabase;
+    const { db } = auth;
     if (["submitted", "verified", "reopened"].includes(status)) {
       const evidence = read(
         await db.from("task_evidence").select("*").eq("task_id", task.id).returns<TaskEvidence[]>(),

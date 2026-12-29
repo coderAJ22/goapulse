@@ -1,19 +1,9 @@
 import { apiError, apiSuccess } from "@/lib/utils/api-response";
 import { createReportSchema } from "@/components/explore/lib/validation";
-import {
-  createServerSupabaseClient,
-  isSupabaseServerConfigured,
-} from "@/lib/supabase/server";
+import { createServerDb } from "@/lib/db/server";
 import type { Incident } from "@/types/database";
 
 export async function POST(request: Request) {
-  if (!isSupabaseServerConfigured()) {
-    return apiError(
-      "SERVICE_UNAVAILABLE",
-      "Supabase is not configured yet. Connect shared Supabase credentials to persist reports into Command."
-    );
-  }
-
   let body: unknown;
   try {
     body = await request.json();
@@ -29,13 +19,10 @@ export async function POST(request: Request) {
   }
 
   try {
-    const supabase = await createServerSupabaseClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    const db = await createServerDb();
+    const user = db.user;
 
-    if (authError || !user) {
+    if (!user) {
       return apiError(
         "UNAUTHORIZED",
         "Sign in to submit an official report to the destination authority queue."
@@ -45,7 +32,7 @@ export async function POST(request: Request) {
     const defaultSeverity =
       parsed.data.category === "safety" ? "high" : "medium";
 
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("incidents")
       .insert({
         destination_id: parsed.data.destination_id,

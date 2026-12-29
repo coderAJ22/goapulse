@@ -6,7 +6,7 @@ export function GET(_: Request, context: Context) {
   return handle(null, async (auth) => {
     const incident = await getIncident(auth, uuid.parse((await context.params).id));
     const updates = read(
-      await auth.supabase
+      await auth.db
         .from("incident_updates")
         .select("*")
         .eq("incident_id", incident.id)

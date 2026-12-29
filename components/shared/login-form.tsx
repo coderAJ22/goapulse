@@ -2,102 +2,51 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
 import { safeRedirectPath } from "@/lib/utils/validation";
 import { Button } from "@/components/shared/ui/button";
+import type { ApiResponse } from "@/types/api";
 
 interface LoginFormProps {
-  supabaseConfigured: boolean;
   nextPath: string;
-  initialError?: string | null;
 }
 
-export function LoginForm({
-  supabaseConfigured,
-  nextPath,
-  initialError,
-}: LoginFormProps) {
+export function LoginForm({ nextPath }: LoginFormProps) {
   const router = useRouter();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(initialError ?? null);
+  const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!supabaseConfigured) {
-      setError("Supabase environment variables are not configured yet.");
-      return;
-    }
-
     setLoading(true);
     setError(null);
-    setMessage(null);
 
     try {
-      const supabase = createClient();
-      const target = safeRedirectPath(nextPath, "/explore");
-
-      if (mode === "signin") {
-        const { error: signInError } = await supabase.auth.signInWithPassword({
+      const signingIn = mode === "signin";
+      const response = await fetch(signingIn ? "/api/auth/signin" : "/api/auth/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
           email: email.trim(),
           password,
-        });
-        if (signInError) {
-          setError(signInError.message);
-          return;
-        }
-        router.push(target);
-        router.refresh();
-        return;
-      }
-
-      const { data, error: signUpError } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(target)}`,
-          data: {
-            full_name: fullName.trim() || undefined,
-          },
-        },
+          ...(signingIn ? {} : { full_name: fullName.trim() || undefined }),
+        }),
       });
-
-      if (signUpError) {
-        setError(signUpError.message);
+      const result: ApiResponse<unknown> = await response.json();
+      if (!result.success) {
+        setError(result.message);
         return;
       }
-
-      if (data.session) {
-        router.push(target);
-        router.refresh();
-      } else {
-        setMessage(
-          "Account created. Check your email to confirm your address before signing in."
-        );
-      }
+      router.push(safeRedirectPath(nextPath, "/explore"));
+      router.refresh();
     } catch {
       setError("Authentication request failed. Please try again.");
     } finally {
       setLoading(false);
     }
-  }
-
-  if (!supabaseConfigured) {
-    return (
-      <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-        <p className="font-semibold">Supabase is not configured yet</p>
-        <p className="mt-1 leading-6">
-          Copy <code>.env.example</code> to <code>.env.local</code>, add your
-          shared Supabase URL and anon key, and run migrations{" "}
-          <code>0001</code>–<code>0003</code> to enable sign-in and role-based
-          access.
-        </p>
-      </div>
-    );
   }
 
   return (
@@ -108,7 +57,6 @@ export function LoginForm({
           onClick={() => {
             setMode("signin");
             setError(null);
-            setMessage(null);
           }}
           className={`rounded px-3 py-1.5 font-medium transition-colors ${
             mode === "signin"
@@ -123,7 +71,6 @@ export function LoginForm({
           onClick={() => {
             setMode("signup");
             setError(null);
-            setMessage(null);
           }}
           className={`rounded px-3 py-1.5 font-medium transition-colors ${
             mode === "signup"
@@ -210,15 +157,6 @@ export function LoginForm({
           className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
         >
           {error}
-        </div>
-      )}
-
-      {message && (
-        <div
-          role="status"
-          className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
-        >
-          {message}
         </div>
       )}
 

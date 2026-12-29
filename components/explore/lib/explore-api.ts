@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { connection } from "next/server";
 import type {
   DataSourceType,
   Destination,
@@ -24,10 +25,7 @@ import {
 } from "@/lib/intelligence/service";
 import { fetchZoneWeather } from "@/lib/intelligence/weather";
 import { analyzeZone, rankZones } from "@/lib/intelligence/zone-analysis";
-import {
-  createServerSupabaseClient,
-  isSupabaseServerConfigured,
-} from "@/lib/supabase/server";
+import { createServerDb } from "@/lib/db/server";
 import {
   DEMO_DESTINATION_GOA,
   DEMO_FACILITIES,
@@ -45,7 +43,7 @@ export interface ExploreDataProvenance {
   confidence: "low" | "medium" | "high";
   fetchedAt: string;
   note: string;
-  poweredBy: "supabase+intelligence" | "seed+intelligence" | "fixture_fallback";
+  poweredBy: "database+intelligence" | "seed+intelligence" | "fixture_fallback";
 }
 
 export interface ExploreDataset {
@@ -74,7 +72,7 @@ function getRows<T>(tables: ReturnType<typeof parseSeed>, name: string): T[] {
 
 async function buildSeedPoweredDataset(destinationSlug: string): Promise<ExploreDataset> {
   const now = new Date();
-  const seedPath = path.join(process.cwd(), "supabase", "seed.sql");
+  const seedPath = path.join(process.cwd(), "database", "seed.sql");
   const sql = readFileSync(seedPath, "utf8");
   const tables = parseSeed(sql, now);
 
@@ -138,7 +136,7 @@ async function buildSeedPoweredDataset(destinationSlug: string): Promise<Explore
       confidence: "low",
       fetchedAt: now.toISOString(),
       poweredBy: "seed+intelligence",
-      note: "Powered live by Member 2's lib/intelligence engine reading supabase/seed.sql (simulated Goa data; connect Supabase .env.local for live DB).",
+      note: "Powered live by Member 2's lib/intelligence engine reading database/seed.sql (simulated Goa data; the local database could not be read).",
     },
   };
 }
@@ -185,26 +183,19 @@ function getEmergencyFixtureDataset(): ExploreDataset {
  * Server-side data loader for Explore pages.
  * Always computes zone rankings, trends, factors, weather advisories, and
  * calmer alternatives via Member 2's `lib/intelligence` engine:
- *  - When Supabase is configured: reads DB through Intelligence service.
- *  - When Supabase is not configured: parses `supabase/seed.sql` directly and
+ *  - Normally: reads the local database through the Intelligence service.
+ *  - If that fails: parses `database/seed.sql` directly and
  *    runs the exact same Intelligence engine functions (zero drift).
  */
 export async function loadExploreDataset(
   destinationSlug = "goa"
 ): Promise<ExploreDataset> {
-  if (!isSupabaseServerConfigured()) {
-    try {
-      return await buildSeedPoweredDataset(destinationSlug);
-    } catch (error) {
-      console.warn("[explore] Falling back to static fixtures:", error);
-      return getEmergencyFixtureDataset();
-    }
-  }
-
+  // Outside the try, so the build's "render on request" signal is not mistaken for a failure.
+  await connection();
   try {
-    const supabase = await createServerSupabaseClient();
+    const db = await createServerDb();
 
-    const { data: destination, error: destError } = await supabase
+    const { data: destination, error: destError } = await db
       .from("destinations")
       .select("*")
       .eq("slug", destinationSlug)
@@ -217,28 +208,28 @@ export async function loadExploreDataset(
 
     const [zonesRes, placesRes, facilitiesRes, rankingsRes, recsRes] =
       await Promise.all([
-        supabase
+        db
           .from("zones")
           .select("*")
           .eq("destination_id", destination.id)
           .eq("is_active", true)
           .returns<Zone[]>(),
-        supabase
+        db
           .from("places")
           .select("*")
           .eq("destination_id", destination.id)
           .eq("is_active", true)
           .returns<Place[]>(),
-        supabase
+        db
           .from("facilities")
           .select("*")
           .eq("destination_id", destination.id)
           .returns<Facility[]>(),
-        getZoneRankings(supabase, {
+        getZoneRankings(db, {
           destination: destinationSlug,
           staff: false,
         }),
-        getRecommendations(supabase, {
+        getRecommendations(db, {
           destination: destinationSlug,
           audience: "tourist",
           status: "active",
@@ -273,14 +264,14 @@ export async function loadExploreDataset(
         source: destination.is_demo || hasOnlyDemo ? "demo" : "computed",
         confidence: hasOnlyDemo ? "low" : "medium",
         fetchedAt: new Date().toISOString(),
-        poweredBy: "supabase+intelligence",
+        poweredBy: "database+intelligence",
         note: hasOnlyDemo
-          ? "Loaded from shared Supabase DB and analyzed by lib/intelligence (records currently flagged is_demo = true)."
-          : "Loaded from shared Supabase DB and analyzed by lib/intelligence.",
+          ? "Loaded from the local database and analyzed by lib/intelligence. Visitor and traffic figures are simulated."
+          : "Loaded from the local database and analyzed by lib/intelligence.",
       },
     };
   } catch (error) {
-    console.warn("[explore] Supabase load failed; using seed+intelligence:", error);
+    console.warn("[explore] Database load failed; using seed+intelligence:", error);
     try {
       return await buildSeedPoweredDataset(destinationSlug);
     } catch {

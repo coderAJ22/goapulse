@@ -33,7 +33,7 @@ import { analyzeZone, computeTrend, rankZones } from "../lib/intelligence/zone-a
 
 // The team's demo seed doubles as the fixture, so these tests also catch seed drift.
 const NOW = new Date("2026-12-28T12:00:00.000Z");
-const seed = parseSeed(readFileSync(new URL("../supabase/seed.sql", import.meta.url), "utf8"), NOW);
+const seed = parseSeed(readFileSync(new URL("../database/seed.sql", import.meta.url), "utf8"), NOW);
 const rows = <T>(table: string) =>
   seed.filter((t) => t.table === table).flatMap((t) => t.rows) as unknown as T[];
 

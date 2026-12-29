@@ -1,7 +1,6 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import Image from "next/image";
 import { ExternalLink, MapPin } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 import { api, useResource } from "@/components/command/client";
 import type { TaskDetail } from "@/components/command/data";
 import type { TaskEvidence, Zone } from "@/types/database";
@@ -58,15 +57,9 @@ export function TaskLocation({ detail, zones }: { detail: TaskDetail; zones: Zon
 }
 
 export function Photo({ path, bucket }: { path: string; bucket: "incident-photos" | "task-evidence" }) {
-  const load = useCallback(async () => {
-    const storage = createClient().storage.from(bucket);
-    if (path.startsWith("https://") && bucket === "incident-photos") return path;
-    const { data, error } = await storage.createSignedUrl(path, 600);
-    if (error || !data) throw new Error("Photo unavailable.");
-    return data.signedUrl;
-  }, [bucket, path]);
-  const { data, error } = useResource(load);
-  if (!data) return <span className="text-sm text-muted-foreground">{error || "Loading photo…"}</span>;
+  const [missing, setMissing] = useState(false);
+  const data = path.startsWith("https://") ? path : "/api/files/" + bucket + "/" + path;
+  if (missing) return <span className="text-sm text-muted-foreground">Photo unavailable.</span>;
   if (bucket === "incident-photos" && path.startsWith("https://"))
     return (
       <a className="text-primary underline" href={data} rel="noreferrer" target="_blank">
@@ -78,6 +71,7 @@ export function Photo({ path, bucket }: { path: string; bucket: "incident-photos
       <Image
         src={data}
         unoptimized
+        onError={() => setMissing(true)}
         width={640}
         height={400}
         className="max-h-72 w-full rounded-md bg-surface-muted object-contain"

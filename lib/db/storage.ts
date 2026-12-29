@@ -1,5 +1,3 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
-
 export const STORAGE_BUCKETS = {
   INCIDENT_PHOTOS: "incident-photos",
   TASK_EVIDENCE: "task-evidence",
@@ -109,28 +107,3 @@ export function buildStorageObjectPath(options: {
 
   return scope ? `${owner}/${scope}/${fileId}.${ext}` : `${owner}/${fileId}.${ext}`;
 }
-
-/**
- * Generates a time-limited signed URL for private buckets.
- * Do not use public URLs for incident-photos or task-evidence.
- */
-export async function createSignedMediaUrl(
-  supabase: SupabaseClient,
-  bucket: StorageBucketName,
-  objectPath: string,
-  expiresInSeconds = 3600
-): Promise<{ url: string | null; error: string | null }> {
-  const { data, error } = await supabase.storage
-    .from(bucket)
-    .createSignedUrl(objectPath, expiresInSeconds);
-
-  if (error || !data?.signedUrl) {
-    return {
-      url: null,
-      error: error?.message ?? "Unable to generate signed media URL.",
-    };
-  }
-
-  return { url: data.signedUrl, error: null };
-}
-

@@ -5,7 +5,7 @@ import { SiteHeader } from "@/components/shared/site-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/shared/ui/card";
 import { IntelligenceError } from "@/lib/intelligence/repository";
 import { getOutlook } from "@/lib/intelligence/service";
-import { createServerSupabaseClient, isSupabaseServerConfigured } from "@/lib/supabase/server";
+import { createServerDb } from "@/lib/db/server";
 
 export const metadata: Metadata = { title: "Intelligence" };
 export const dynamic = "force-dynamic";
@@ -15,10 +15,9 @@ type LoadResult =
   | { ok: false; message: string };
 
 async function load(): Promise<LoadResult> {
-  if (!isSupabaseServerConfigured()) return { ok: false, message: "Supabase is not configured yet." };
   try {
     const now = new Date();
-    const data = await getOutlook(await createServerSupabaseClient(), {
+    const data = await getOutlook(await createServerDb(), {
       destination: process.env.NEXT_PUBLIC_DEFAULT_DESTINATION || "goa",
       // Public page: staff-only operations data is never requested here.
       staff: false,

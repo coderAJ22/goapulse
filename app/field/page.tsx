@@ -1,4 +1,4 @@
-import { requireAuth } from "@/lib/supabase/auth";
+import { requireAuth } from "@/lib/db/auth";
 import { Access } from "@/components/command/access";
 import { Field } from "@/components/field/field";
 

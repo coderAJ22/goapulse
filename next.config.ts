@@ -12,6 +12,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // The local database ships WebAssembly files that must not be bundled.
+  serverExternalPackages: ["@electric-sql/pglite"],
   images: {
     unoptimized: true,
   },

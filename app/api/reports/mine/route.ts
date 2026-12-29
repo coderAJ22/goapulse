@@ -1,33 +1,20 @@
 import { apiError, apiSuccess } from "@/lib/utils/api-response";
-import {
-  createServerSupabaseClient,
-  isSupabaseServerConfigured,
-} from "@/lib/supabase/server";
+import { createServerDb } from "@/lib/db/server";
 import type { Incident, IncidentUpdate } from "@/types/database";
 
 export async function GET() {
-  if (!isSupabaseServerConfigured()) {
-    return apiError(
-      "SERVICE_UNAVAILABLE",
-      "Supabase is not configured yet. Showing demo lifecycle preview only."
-    );
-  }
-
   try {
-    const supabase = await createServerSupabaseClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    const db = await createServerDb();
+    const user = db.user;
 
-    if (authError || !user) {
+    if (!user) {
       return apiError(
         "UNAUTHORIZED",
         "Sign in to track your submitted reports and verified updates."
       );
     }
 
-    const { data: incidents, error } = await supabase
+    const { data: incidents, error } = await db
       .from("incidents")
       .select("*")
       .eq("reporter_id", user.id)
@@ -41,7 +28,7 @@ export async function GET() {
     const ids = (incidents ?? []).map((i) => i.id);
     let updates: IncidentUpdate[] = [];
     if (ids.length > 0) {
-      const updatesRes = await supabase
+      const updatesRes = await db
         .from("incident_updates")
         .select("*")
         .in("incident_id", ids)

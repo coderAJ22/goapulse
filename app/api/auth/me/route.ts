@@ -1,5 +1,5 @@
 import { apiSuccess } from "@/lib/utils/api-response";
-import { requireAuth } from "@/lib/supabase/auth";
+import { requireAuth } from "@/lib/db/auth";
 
 export async function GET() {
   const auth = await requireAuth();

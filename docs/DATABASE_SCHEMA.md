@@ -1,8 +1,8 @@
 # PlacePulse — Database Schema
 
-**Engine:** PostgreSQL (Supabase)  
-**Source migration:** `supabase/migrations/0001_initial_schema.sql`  
-**Demo seed:** `supabase/seed.sql`  
+**Engine:** PostgreSQL (PGlite, local)  
+**Source migration:** `database/migrations/0001_initial_schema.sql`  
+**Demo seed:** `database/seed.sql`  
 **TypeScript mirror:** `types/database.ts`
 
 All tables use UUID primary keys (`gen_random_uuid()`), UTC `timestamptz` timestamps, and Row Level Security (RLS). All operational tables include `destination_id` so PlacePulse scales beyond Goa without schema changes.
@@ -32,7 +32,7 @@ auth.users ──1:1── profiles (role: tourist | authority | field_worker | 
 ## Core Tables (12)
 
 ### 1. `profiles`
-1:1 extension of Supabase `auth.users`. Auto-created via trigger `on_auth_user_created` with safe default role `'tourist'`.
+1:1 extension of `auth.users`. Auto-created via trigger `on_auth_user_created` with safe default role `'tourist'`.
 - **Key fields:** `id` (PK/FK `auth.users`), `email`, `full_name`, `role`, `phone`, `avatar_url`, `assigned_destination_id`, `assigned_zone_id`, `created_at`, `updated_at`
 - **Access:** User reads/updates own profile; `authority`/`admin` read all. Role elevation must be performed by an admin or server-side setup script — never via public signup payload.
 
@@ -103,7 +103,7 @@ Tourist-saved trip plans scoped strictly to the owning user.
 
 ---
 
-## Storage Buckets (To Be Created Manually in Supabase)
+## Storage Buckets (Created by `0003_storage_buckets.sql`; files in `.data/files/`)
 
 | Bucket | Visibility | Purpose |
 | --- | --- | --- |

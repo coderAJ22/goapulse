@@ -15,7 +15,7 @@ Turns zone, incident and facility data into an explainable pressure score, calme
 
 Bands: low 0-29, moderate 30-49, elevated 50-69, high 70-84, critical 85+. A missing signal is left out and the other weights are rescaled.
 
-**The latest row in `pressure_snapshots` is the current score everywhere.** New incidents or facility changes affect it only when staff call `POST /api/intelligence/pressure` with `persist: true`. Visitor and traffic values carry over from the last snapshot because there is no live feed; the response warns when they are over 6 hours old.
+**The latest row in `pressure_snapshots` is the current score everywhere.** While the app runs, the demo simulation rewrites each zone's current row every minute from its open incidents, its facilities and simulated visitors, so resolving a report lowers the score within a minute. A score staff save with `POST /api/intelligence/pressure` and `persist: true` stays current for 30 minutes.
 
 Weather from Open-Meteo is shown beside the score and never changes it. If the service is unavailable, `weather` is `null`.
 
@@ -66,45 +66,31 @@ Moves a share of one zone's visitors to another and rescores both. Incidents, fa
 
 `/intelligence` shows zone scores, the outlook, the score breakdown and the simulator. It needs no sign-in and never requests staff data. It is not in the shared navigation, which Member 4 owns.
 
-## Demo
+## Demo data
 
-### Prepare
+`demo/` builds the local dataset on first start. Everything in it is marked as demo data.
 
-Run this shortly before presenting, because readings count as stale after 6 hours. The first command only reports what would change. The second deletes rows marked `is_demo` and reloads `supabase/seed.sql`.
+- **`goa-dataset.ts`** adds 4 zones, 10 places and 18 facilities to `database/seed.sql`, plus two weeks of reports with the field tasks that closed them. The places are real with approximate positions; capacities, facility states and reports are invented. It is the same on every laptop, apart from times, which are relative to the first start.
+- **`visitor-model.ts`** simulates visitors and traffic by zone, hour and weekday. Incident load and facility strain are not simulated separately: they come from the reports and facilities in the database.
+- **`live-readings.ts`** updates the current reading every minute, adds one history row per hour, and fills in hours missed while the app was closed (up to 14 days). Set `DEMO_LIVE_READINGS=off` to stop it.
 
-```powershell
-node --env-file=.env.local --experimental-strip-types lib/intelligence/demo/refresh-demo.ts
-node --env-file=.env.local --experimental-strip-types lib/intelligence/demo/refresh-demo.ts --confirm <project-ref>
-```
-
-To keep the readings moving during the demo, leave this running in a second terminal. It updates each zone's current demo reading every minute, and `/intelligence` picks up changes within 30 seconds. Other pages show them on reload.
-
-```powershell
-node --env-file=.env.local --experimental-strip-types lib/intelligence/demo/live-demo.ts --confirm <project-ref>
-```
-
-Visitors and traffic drift by up to 12% and 0.08 around the seeded values, so scores move a few points and will not match the walkthrough numbers below exactly. Stop it and refresh again to get those back. After a long pause, such as the laptop sleeping, refresh first and then restart it.
-
-Staff steps need an authority account; see `supabase/DEMO_ROLES.md`.
+Before presenting, run `npm run db:reset -- --yes` with the app stopped, so open reports look recent. Scores follow the time of day in Goa: beaches peak around 6 pm, heritage around 11 am, and everything is quiet at night. Check the numbers shortly before you speak.
 
 ### Suggested walkthrough
 
-1. **What is happening?** `GET /api/intelligence/zones`: North Coast Hub leads at 74 (high) and South Coast Calm is at 18. Open `factors` to show why.
-2. **Help a visitor.** `GET /api/intelligence/recommendations?place=33333333-3333-3333-3333-000000000001`: Baga Beach visitors are pointed to Benaulim, with reasons.
-3. **Help the authority.** `GET /api/intelligence/recommendations?audience=authority`: crews, traffic control and facility repairs in priority order.
-4. **Spot a repeat report.** `POST /api/intelligence/classify-incident` with `{ "incident_id": "77777777-7777-7777-7777-000000000002" }`: classified as waste and matched to a report 31 m away.
-5. **Show it on screen.** Open `/intelligence`. Moving 20% from North Coast Hub to South Coast Calm changes them from 74 to 68 and 18 to 33. At 30% the page warns that South Coast Calm would be at 119% of capacity.
-6. **Ask "what if?"** `POST /api/intelligence/pressure` with `{ "zone_id": "22222222-2222-2222-2222-000000000001", "occupancy_ratio": 1.45 }`: the score rises to 78 and nothing is saved.
-7. **Did it help?** `GET /api/analytics/interventions`: the average went from 78 to 74 after the Baga cleanup, but other zones fell by a similar amount, so the result is "no clear change".
-
-Recalculating without changes moves the seeded scores (North Coast Hub 74 to 71, Anjuna-Chapora 54 to 65), because the seed's incident and facility values were written by hand rather than derived from its rows.
+1. **What is happening?** Open `/intelligence`. North Coast Hub usually leads; the breakdown shows why.
+2. **Ask "what if?"** Move 20% of its visitors to a calm zone, then raise the share until the page warns.
+3. **Report a problem.** Sign in as the tourist and report overflowing bins at Candolim Beach.
+4. **Act on it.** As the authority, open `/command`, create a task for the report and assign Demo Field Crew (North). As that worker, open `/field`, start it and submit a photo. Approve it in Command and resolve the report.
+5. **See the effect.** Within about a minute, Candolim & Aguada's incident load falls in `/intelligence`.
+6. **Did it help?** `GET /api/analytics/interventions` compares pressure before and after each finished task. The demo rows show how the comparison works, not evidence that it works in reality.
 
 ## Tests
 
 `npm test` needs Node 22.18 or later. On older Node 22 versions:
 
 ```powershell
-node --experimental-strip-types --test tests/live-reading.test.ts tests/outlook-redirect.test.ts tests/intelligence.test.ts tests/pressure-engine.test.ts tests/incident-duplicates.test.ts
+node --experimental-strip-types --test (Get-ChildItem tests\*.test.ts | ForEach-Object FullName)
 ```
 
 ## Limitations

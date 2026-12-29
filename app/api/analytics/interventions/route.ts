@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { requireRole } from "@/lib/supabase/auth";
+import { requireRole } from "@/lib/db/auth";
 import { apiSuccess } from "@/lib/utils/api-response";
 import {
   ANALYST_ROLES,
@@ -23,7 +23,7 @@ export async function GET(request: Request) {
     if (!auth.ok) return auth.response;
     const query = parseQuery(request, querySchema);
     if (!query.success) return validationError(query.error);
-    const data = await getInterventionOutcomes(auth.supabase, query.data);
+    const data = await getInterventionOutcomes(auth.db, query.data);
     return apiSuccess(data, "Intervention outcomes loaded.", {
       meta: { source: data.outcomes.some((o) => o.is_demo) ? "demo" : "computed" },
     });

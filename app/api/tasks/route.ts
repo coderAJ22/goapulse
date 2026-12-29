@@ -34,7 +34,7 @@ export function GET(request: Request) {
 export function POST(request: Request) {
   return handle(managers, async (auth) => {
     const input = newTask.parse(await body(request));
-    const { supabase: db, user } = auth;
+    const { db, user } = auth;
     const { destination_id, zone_id, incident_id, assigned_to, facility_id, recommendation_id } = input;
     const destination = read(
       await db

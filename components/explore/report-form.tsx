@@ -141,7 +141,7 @@ export function ReportForm({
           mode: "cloud",
           title: parsed.data.title,
           message:
-            "Submitted to the shared Supabase incidents table and queued for PlacePulse Command review.",
+            "Submitted and queued for PlacePulse Command review.",
         });
         return;
       }
@@ -455,9 +455,8 @@ export function ReportForm({
                   className="h-32 w-48 rounded-md border border-[var(--border)] object-cover"
                 />
                 <p className="mt-1 text-[11px] text-[var(--muted-foreground)]">
-                  Local preview ready. Direct file upload will connect to the
-                  shared <code>incident-photos</code> Supabase Storage bucket
-                  once Member 4 provisions it.
+                  Preview only. The photo is not sent with the report yet; paste an
+                  image URL to attach one.
                 </p>
               </div>
             ) : null}

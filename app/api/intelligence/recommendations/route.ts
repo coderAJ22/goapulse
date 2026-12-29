@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { requireRole } from "@/lib/supabase/auth";
+import { requireRole } from "@/lib/db/auth";
 import { apiSuccess } from "@/lib/utils/api-response";
 import {
   ANALYST_ROLES,
@@ -31,7 +31,7 @@ export async function GET(request: Request) {
     if (query.data.audience === "authority") {
       const auth = await requireRole(ANALYST_ROLES);
       if (!auth.ok) return auth.response;
-      db = auth.supabase;
+      db = auth.db;
     } else {
       db = (await getViewer()).db;
     }

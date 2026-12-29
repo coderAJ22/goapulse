@@ -17,7 +17,7 @@ Four developers will collaborate in this single repository using different AI co
   - `components/explore/**`
   - `app/api/itineraries/**` (coordinate DB writes with Member 4)
   - `app/api/reports/**` (coordinate DB writes with Member 4)
-- **Must Not Edit Without Coordination:** `app/command/**`, `app/field/**`, `lib/intelligence/**`, `supabase/migrations/**`, `types/**`
+- **Must Not Edit Without Coordination:** `app/command/**`, `app/field/**`, `lib/intelligence/**`, `database/migrations/**`, `types/**`
 
 ---
 
@@ -34,7 +34,7 @@ Four developers will collaborate in this single repository using different AI co
   - `app/api/intelligence/**`
   - `app/api/analytics/**` (coordinate chart shape with Member 3)
   - `types/intelligence.ts` (notify team before breaking changes)
-- **Must Not Edit Without Coordination:** `app/explore/**`, `app/command/**`, `app/field/**`, `components/shared/**`, `supabase/migrations/**`
+- **Must Not Edit Without Coordination:** `app/explore/**`, `app/command/**`, `app/field/**`, `components/shared/**`, `database/migrations/**`
 
 ---
 
@@ -54,7 +54,7 @@ Four developers will collaborate in this single repository using different AI co
   - `app/api/incidents/**`
   - `app/api/tasks/**`
   - `app/api/evidence/**`
-- **Must Not Edit Without Coordination:** `app/explore/**`, `lib/intelligence/**`, `lib/supabase/**`, `supabase/migrations/**`
+- **Must Not Edit Without Coordination:** `app/explore/**`, `lib/intelligence/**`, `lib/db/**`, `database/migrations/**`
 
 ---
 
@@ -62,14 +62,14 @@ Four developers will collaborate in this single repository using different AI co
 - **Branch:** `feat/platform`
 - **Scope:**
   - Shared repository foundation, config, dependencies, and Vercel deployment
-  - Supabase project setup, Auth flows, root `middleware.ts`, Storage buckets, RLS policies
+  - Local database, auth flows, root `middleware.ts`, file storage, RLS policies
   - Database migrations (`0002+`) & demo seed maintenance
   - Common types (`types/api.ts`, `types/database.ts`), shared UI (`components/shared/**`), core destination/place APIs
   - Cross-module integration & pre-demo QA
 - **Owned Paths:**
-  - `lib/supabase/**`
+  - `lib/db/**`
   - `lib/utils/**`
-  - `supabase/**`
+  - `database/**`
   - `types/api.ts`, `types/database.ts`, `types/index.ts`
   - `components/shared/**`
   - `app/layout.tsx`, `app/globals.css`, `app/page.tsx`

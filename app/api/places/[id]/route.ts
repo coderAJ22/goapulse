@@ -1,8 +1,5 @@
 import { apiError, apiSuccess } from "@/lib/utils/api-response";
-import {
-  createServerSupabaseClient,
-  isSupabaseServerConfigured,
-} from "@/lib/supabase/server";
+import { createServerDb } from "@/lib/db/server";
 import { mapDatabaseError, slugSchema } from "@/lib/utils/validation";
 import type {
   Facility,
@@ -19,22 +16,15 @@ const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function GET(_request: Request, context: RouteContext) {
-  if (!isSupabaseServerConfigured()) {
-    return apiError(
-      "SERVICE_UNAVAILABLE",
-      "Supabase environment variables are not configured yet."
-    );
-  }
-
   const { id } = await context.params;
   const isUuid = UUID_REGEX.test(id);
   if (!isUuid && !slugSchema.safeParse(id).success) {
     return apiError("BAD_REQUEST", "Invalid place identifier.");
   }
 
-  const supabase = await createServerSupabaseClient();
+  const db = await createServerDb();
 
-  const placeQuery = supabase
+  const placeQuery = db
     .from("places")
     .select("*")
     .eq("is_active", true);
@@ -53,14 +43,14 @@ export async function GET(_request: Request, context: RouteContext) {
 
   const [facilitiesResult, pressureResult, alternativesResult] =
     await Promise.all([
-      supabase
+      db
         .from("facilities")
         .select("*")
         .eq("zone_id", place.zone_id)
         .or(`place_id.eq.${place.id},place_id.is.null`)
         .order("name", { ascending: true })
         .returns<Facility[]>(),
-      supabase
+      db
         .from("pressure_snapshots")
         .select("*")
         .eq("zone_id", place.zone_id)
@@ -68,7 +58,7 @@ export async function GET(_request: Request, context: RouteContext) {
         .order("recorded_at", { ascending: false })
         .limit(1)
         .returns<PressureSnapshot[]>(),
-      supabase
+      db
         .from("recommendations")
         .select("*")
         .eq("target_audience", "tourist")

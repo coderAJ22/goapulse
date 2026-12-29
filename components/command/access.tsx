@@ -3,7 +3,6 @@
 import type { FormEvent } from "react";
 import Link from "next/link";
 import { ArrowRight, LogOut, ShieldCheck, HardHat } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 import { BrandMark } from "@/components/shared/brand-mark";
 import { Button } from "@/components/shared/ui/button";
 import { Card } from "@/components/shared/ui/card";
@@ -48,8 +47,7 @@ export function Access({ module, status }: { module: "Command" | "Field"; status
     const email = String(values.get("email"));
     const password = String(values.get("password"));
     run(async () => {
-      const { error } = await createClient().auth.signInWithPassword({ email: email.trim(), password });
-      if (error) throw error;
+      await api("/api/auth/signin", "POST", { email: email.trim(), password });
       window.location.reload();
     });
   }
@@ -114,8 +112,7 @@ export function Access({ module, status }: { module: "Command" | "Field"; status
           >
             <strong>Connection unavailable</strong>
             <p>
-              Configure the shared Supabase URL and anonymous key to enable staff sign-in and load
-              operational data.
+              The local database could not be opened. Check the terminal running the app, then reload.
             </p>
           </div>
         )}

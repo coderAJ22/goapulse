@@ -1,9 +1,6 @@
 import { z } from "zod";
-import { apiError, apiSuccess } from "@/lib/utils/api-response";
-import {
-  createServerSupabaseClient,
-  isSupabaseServerConfigured,
-} from "@/lib/supabase/server";
+import { apiSuccess } from "@/lib/utils/api-response";
+import { createServerDb } from "@/lib/db/server";
 import { mapDatabaseError, parseSearchParams } from "@/lib/utils/validation";
 import type { Destination } from "@/types/database";
 
@@ -12,22 +9,15 @@ const querySchema = z.object({
 });
 
 export async function GET(request: Request) {
-  if (!isSupabaseServerConfigured()) {
-    return apiError(
-      "SERVICE_UNAVAILABLE",
-      "Supabase environment variables are not configured yet."
-    );
-  }
-
   const parsed = parseSearchParams(new URL(request.url).searchParams, querySchema);
   if (!parsed.ok) {
     return parsed.response;
   }
 
   const includeDemo = parsed.data.includeDemo !== "false";
-  const supabase = await createServerSupabaseClient();
+  const db = await createServerDb();
 
-  let query = supabase
+  let query = db
     .from("destinations")
     .select("*")
     .eq("is_active", true)

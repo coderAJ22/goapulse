@@ -8,7 +8,7 @@ import { simulateRedirect } from "../lib/intelligence/redirect.ts";
 import { analyzeZone } from "../lib/intelligence/zone-analysis.ts";
 
 const NOW = new Date("2026-12-28T12:00:00.000Z");
-const seed = parseSeed(readFileSync(new URL("../supabase/seed.sql", import.meta.url), "utf8"), NOW);
+const seed = parseSeed(readFileSync(new URL("../database/seed.sql", import.meta.url), "utf8"), NOW);
 const rows = <T>(table: string) =>
   seed.filter((t) => t.table === table).flatMap((t) => t.rows) as unknown as T[];
 const zones = rows<Zone>("zones");

@@ -1,9 +1,6 @@
 import { z } from "zod";
-import { apiError, apiSuccess } from "@/lib/utils/api-response";
-import {
-  createServerSupabaseClient,
-  isSupabaseServerConfigured,
-} from "@/lib/supabase/server";
+import { apiSuccess } from "@/lib/utils/api-response";
+import { createServerDb } from "@/lib/db/server";
 import { mapDatabaseError, parseSearchParams } from "@/lib/utils/validation";
 import type { Place } from "@/types/database";
 
@@ -30,22 +27,15 @@ const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function GET(request: Request) {
-  if (!isSupabaseServerConfigured()) {
-    return apiError(
-      "SERVICE_UNAVAILABLE",
-      "Supabase environment variables are not configured yet."
-    );
-  }
-
   const parsed = parseSearchParams(new URL(request.url).searchParams, querySchema);
   if (!parsed.ok) {
     return parsed.response;
   }
 
   const { destination, zone, category, alternativeOnly, q } = parsed.data;
-  const supabase = await createServerSupabaseClient();
+  const db = await createServerDb();
 
-  let query = supabase
+  let query = db
     .from("places")
     .select("*")
     .eq("is_active", true)
@@ -55,7 +45,7 @@ export async function GET(request: Request) {
     if (UUID_REGEX.test(destination)) {
       query = query.eq("destination_id", destination);
     } else {
-      const { data: destRow, error: destError } = await supabase
+      const { data: destRow, error: destError } = await db
         .from("destinations")
         .select("id")
         .eq("slug", destination)
@@ -78,7 +68,7 @@ export async function GET(request: Request) {
     if (UUID_REGEX.test(zone)) {
       query = query.eq("zone_id", zone);
     } else {
-      const { data: zoneRow, error: zoneError } = await supabase
+      const { data: zoneRow, error: zoneError } = await db
         .from("zones")
         .select("id")
         .eq("slug", zone)

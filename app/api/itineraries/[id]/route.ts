@@ -1,9 +1,6 @@
 import { apiError, apiSuccess } from "@/lib/utils/api-response";
 import { updateItinerarySchema } from "@/components/explore/lib/validation";
-import {
-  createServerSupabaseClient,
-  isSupabaseServerConfigured,
-} from "@/lib/supabase/server";
+import { createServerDb } from "@/lib/db/server";
 import type { SavedItinerary } from "@/types/database";
 
 interface RouteContext {
@@ -11,10 +8,6 @@ interface RouteContext {
 }
 
 export async function PATCH(request: Request, context: RouteContext) {
-  if (!isSupabaseServerConfigured()) {
-    return apiError("SERVICE_UNAVAILABLE", "Supabase is not configured yet.");
-  }
-
   const { id } = await context.params;
   let body: unknown;
   try {
@@ -31,17 +24,14 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 
   try {
-    const supabase = await createServerSupabaseClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    const db = await createServerDb();
+    const user = db.user;
 
-    if (authError || !user) {
+    if (!user) {
       return apiError("UNAUTHORIZED", "Sign in to update itineraries.");
     }
 
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("saved_itineraries")
       .update(parsed.data)
       .eq("id", id)
@@ -63,24 +53,17 @@ export async function PATCH(request: Request, context: RouteContext) {
 }
 
 export async function DELETE(_request: Request, context: RouteContext) {
-  if (!isSupabaseServerConfigured()) {
-    return apiError("SERVICE_UNAVAILABLE", "Supabase is not configured yet.");
-  }
-
   const { id } = await context.params;
 
   try {
-    const supabase = await createServerSupabaseClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    const db = await createServerDb();
+    const user = db.user;
 
-    if (authError || !user) {
+    if (!user) {
       return apiError("UNAUTHORIZED", "Sign in to delete itineraries.");
     }
 
-    const { error, count } = await supabase
+    const { error, count } = await db
       .from("saved_itineraries")
       .delete({ count: "exact" })
       .eq("id", id)

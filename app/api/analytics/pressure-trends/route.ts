@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { requireRole } from "@/lib/supabase/auth";
+import { requireRole } from "@/lib/db/auth";
 import { apiSuccess } from "@/lib/utils/api-response";
 import {
   ANALYST_ROLES,
@@ -25,7 +25,7 @@ export async function GET(request: Request) {
     const query = parseQuery(request, querySchema);
     if (!query.success) return validationError(query.error);
     const { interval, ...options } = query.data;
-    const data = await getPressureTrends(auth.supabase, { ...options, intervalMinutes: interval });
+    const data = await getPressureTrends(auth.db, { ...options, intervalMinutes: interval });
     return apiSuccess(data, "Pressure trends loaded.", {
       meta: { source: data.is_demo ? "demo" : "computed" },
     });

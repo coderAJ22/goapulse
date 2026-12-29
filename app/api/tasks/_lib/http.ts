@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { NextResponse } from "next/server";
-import { requireAuth, requireRole, type AuthGuardSuccess } from "@/lib/supabase/auth";
+import { requireAuth, requireRole, type AuthGuardSuccess } from "@/lib/db/auth";
 import { apiError, apiSuccess } from "@/lib/utils/api-response";
 import type { ApiErrorCode } from "@/types/api";
 import type { UserRole, Task } from "@/types/database";
@@ -10,7 +10,7 @@ export const staff = [...managers, "field_worker"] as const;
 export const uuid = z.string().uuid();
 export type Context = { params: Promise<{ id: string }> };
 export type Session = AuthGuardSuccess;
-export type DB = Session["supabase"];
+export type DB = Session["db"];
 
 export class OperationError extends Error {
   code: ApiErrorCode;
@@ -54,8 +54,8 @@ export function read<T>(result: { data: T; error: unknown }): NonNullable<T> {
   return result.data;
 }
 
-export async function getTask({ supabase, user, role }: Session, id: string) {
-  let query = supabase.from("tasks").select("*").eq("id", id);
+export async function getTask({ db, user, role }: Session, id: string) {
+  let query = db.from("tasks").select("*").eq("id", id);
   if (role === "field_worker") query = query.eq("assigned_to", user.id);
   return read(await query.maybeSingle<Task>());
 }
@@ -74,7 +74,7 @@ export async function list(
   filters: z.infer<typeof listFilters> & Record<string, string | number | undefined>,
 ) {
   const { destination, zone, page, pageSize, ...rest } = filters;
-  let query = auth.supabase.from(table).select("*", { count: "exact" });
+  let query = auth.db.from(table).select("*", { count: "exact" });
   if (table === "tasks" && auth.role === "field_worker") query = query.eq("assigned_to", auth.user.id);
   for (const [column, value] of Object.entries(rest)) {
     if (value !== undefined) query = query.eq(column, value);
@@ -87,7 +87,7 @@ export async function list(
     if (uuid.safeParse(value).success) query = query.eq(name + "_id", value);
     else {
       const refs = read(
-        await auth.supabase
+        await auth.db
           .from(name + "s")
           .select("id")
           .eq("slug", value),

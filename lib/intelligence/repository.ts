@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DbClient } from "../db/query.ts";
 import type {
   Destination,
   Facility,
@@ -16,7 +16,7 @@ import type {
  * Database reads for Intelligence. The caller supplies the client, so row level
  * security applies as the signed-in user unless an admin client is passed.
  */
-export type DbClient = SupabaseClient;
+export type { DbClient };
 
 export class IntelligenceError extends Error {
   readonly code: "NOT_FOUND" | "VALIDATION_ERROR" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
@@ -39,7 +39,7 @@ async function read<T>(query: QueryResult, what: string): Promise<T> {
 }
 
 const SNAPSHOTS_PER_ZONE = 12;
-/** PostgREST returns at most 1000 rows per request by default. */
+/** Rows are read in pages of this size. */
 const PAGE_SIZE = 1000;
 const MAX_PAGES = 10;
 

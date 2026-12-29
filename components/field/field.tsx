@@ -3,14 +3,13 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ChevronRight, Clock3, MapPin, RefreshCw } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 import { BrandMark } from "@/components/shared/brand-mark";
 import { Button } from "@/components/shared/ui/button";
 import { Card } from "@/components/shared/ui/card";
 import { formatTimestamp } from "@/lib/utils/format";
 import { SignOut } from "@/components/command/access";
-import { allPages, useResource } from "@/components/command/client";
-import { rows, zoneName } from "@/components/command/data";
+import { allPages, api, useResource } from "@/components/command/client";
+import { zoneName } from "@/components/command/data";
 import { Drawer, Empty, Notice, State } from "@/components/command/ui";
 import { Assignment } from "@/components/field/assignment";
 import type { Task, Zone } from "@/types/database";
@@ -19,9 +18,9 @@ import { priorities } from "@/app/api/tasks/_lib/workflow";
 async function queue() {
   const [tasks, zones] = await Promise.all([
     allPages<Task>("/api/tasks"),
-    createClient().from("zones").select("*").eq("is_active", true).returns<Zone[]>(),
+    api<Zone[]>("/api/zones"),
   ]);
-  return { tasks, zones: rows(zones) };
+  return { tasks, zones };
 }
 const history = ["verified", "cancelled"];
 export function Field({ name }: { name: string }) {

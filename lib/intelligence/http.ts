@@ -1,7 +1,7 @@
 import type { NextResponse } from "next/server";
 import { z } from "zod";
-import { requireAuth } from "@/lib/supabase/auth";
-import { createServerSupabaseClient, isSupabaseServerConfigured } from "@/lib/supabase/server";
+import { requireAuth } from "@/lib/db/auth";
+import { createServerDb } from "@/lib/db/server";
 import { apiError } from "@/lib/utils/api-response";
 import type { UserRole } from "@/types/database";
 import { IntelligenceError } from "./repository";
@@ -38,15 +38,12 @@ export function validationError(error: z.ZodError, message = "Some request value
 /** Works for signed-out visitors. Role comes from the database, never the request. */
 export async function getViewer() {
   const auth = await requireAuth();
-  if (auth.ok) return { db: auth.supabase, staff: STAFF_ROLES.includes(auth.role) };
-  return { db: await createServerSupabaseClient(), staff: false };
+  if (auth.ok) return { db: auth.db, staff: STAFF_ROLES.includes(auth.role) };
+  return { db: await createServerDb(), staff: false };
 }
 
-/** Returns 503 without Supabase, and turns thrown errors into the standard envelope. */
+/** Turns thrown errors into the standard envelope. */
 export async function handle(run: () => Promise<NextResponse>): Promise<NextResponse> {
-  if (!isSupabaseServerConfigured()) {
-    return apiError("SERVICE_UNAVAILABLE", "Supabase is not configured yet.");
-  }
   try {
     return await run();
   } catch (error) {

@@ -13,11 +13,11 @@ Keep the stack lean for a 36-hour hackathon. Do **not** add overlapping librarie
 | Language | TypeScript (`strict: true`) | No `any` unless unavoidable and commented |
 | Styling | Tailwind CSS v4 + CSS variables | Design tokens live in `app/globals.css` |
 | UI Primitives | shadcn/ui pattern + Radix Slot + Lucide Icons | Shared primitives in `components/shared/ui/` |
-| Backend / DB / Auth / Storage | Supabase (PostgreSQL, Auth, Storage) | `@supabase/ssr` + `@supabase/supabase-js` |
+| Backend / DB / Auth / Storage | PGlite (local PostgreSQL) | `lib/db/`; data in `.data/` |
 | Maps | Leaflet + OpenStreetMap | Client-only via dynamic import (`ssr: false`) |
 | Charts | Recharts | Used primarily in Command & Intelligence views |
 | Validation | Zod | Validate API request bodies and query params |
-| Hosting | Vercel | Single deployment from `main` |
+| Hosting | Local | Runs on one laptop; see README |
 
 ## 2. Core Architectural Principles
 
@@ -25,7 +25,7 @@ Keep the stack lean for a 36-hour hackathon. Do **not** add overlapping librarie
 2. **Destination-agnostic schema**: Every operational table is scoped by `destination_id` and `zone_id`. Never hardcode Goa-specific logic into shared components or APIs.
 3. **Explainable intelligence**: The Destination Flow Pressure Score (`0–100`) is computed from transparent, weighted numeric signals in `lib/intelligence/`. Keep numeric scoring strictly separate from AI-generated narrative explanations.
 4. **Honest data provenance**: Every snapshot, recommendation, and incident displayed to users must preserve its `source` (`demo`, `manual`, `sensor`, `partner_api`, `computed`), `confidence` (`low`, `medium`, `high`), `is_demo` flag, and timestamp. Never present simulated data as real-time government or sensor data.
-5. **Graceful degradation**: When Supabase environment variables are absent, API routes should return `503 SERVICE_UNAVAILABLE` via `apiError()` rather than crashing or pretending to succeed with hidden mock APIs.
+5. **Graceful degradation**: When data cannot be read, API routes return an `apiError()` rather than crashing or pretending to succeed with hidden mock data.
 
 ## 3. Folder & Naming Conventions
 
@@ -39,9 +39,9 @@ Keep the stack lean for a 36-hour hackathon. Do **not** add overlapping librarie
 ## 4. Security & Privacy Rules
 
 - Never commit `.env`, `.env.local`, API keys, or service-role secrets.
-- `SUPABASE_SERVICE_ROLE_KEY` may only be read in server-side code via `lib/supabase/admin.ts`.
-- Never trust a client-sent `role` or `user_id` for authorization. Derive identity from `supabase.auth.getUser()` and roles from `public.profiles`.
-- Enforce Row Level Security (RLS) on every Supabase table (already enabled in `0001_initial_schema.sql`).
+- `createAdminDb()` skips the access policies. Call it only on the server, after checking the caller's role.
+- Never trust a client-sent `role` or `user_id` for authorization. Derive identity from `requireAuth()` and roles from `public.profiles`.
+- Enforce Row Level Security (RLS) on every table (already enabled in `0001_initial_schema.sql`).
 - Validate all request payloads with Zod before writing to PostgreSQL.
 - Public discovery data (destinations, zones, places, facilities, pressure snapshots, tourist recommendations) is readable anonymously; reporting, itineraries, incident triage, tasks, and evidence require authentication and role checks.
 

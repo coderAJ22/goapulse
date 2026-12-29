@@ -132,7 +132,7 @@ export function ItineraryPlanner({
       if (response.ok) {
         setSaveState({
           status: "saved_cloud",
-          message: "Saved to your PlacePulse account in Supabase.",
+          message: "Saved to your PlacePulse account.",
         });
         return;
       }
@@ -156,7 +156,7 @@ export function ItineraryPlanner({
         storage: "local_browser",
       },
       stops: stopsPayload,
-      notes: "Stored locally in this browser (Supabase auth/DB not active yet).",
+      notes: "Stored in this browser only.",
       created_at: now,
       updated_at: now,
     });
@@ -164,7 +164,7 @@ export function ItineraryPlanner({
     setSaveState({
       status: "saved_local",
       message:
-        "Saved locally in this browser. Once signed in with Supabase configured, trips sync to your account.",
+        "Saved in this browser only. Sign in before saving to keep trips in your account.",
     });
   }
 

@@ -13,7 +13,7 @@ import type {
  * Clearly labeled DEVELOPMENT FIXTURES for PlacePulse Explore.
  *
  * All IDs, coordinates, zones, places, pressure snapshots, and recommendations
- * mirror `supabase/seed.sql` 1:1 so switching to live Supabase / API responses
+ * mirror `database/seed.sql` 1:1 so switching to database / API responses
  * is seamless once Member 4 & Member 2 merge their endpoints.
  *
  * IMPORTANT: Never present these records as live government or sensor feeds.
@@ -603,7 +603,7 @@ export interface DemoReportWithUpdates {
 
 /**
  * Sample illustrative report lifecycle shown ONLY when a tourist is viewing
- * My Trips in demo mode (no live Supabase session). Clearly labeled is_demo.
+ * My Trips in demo mode (not signed in). Clearly labeled is_demo.
  */
 export const DEMO_SAMPLE_REPORTS: DemoReportWithUpdates[] = [
   {

@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from "react";
 import { Camera, Check, Play, Send } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 import { formatTimestamp } from "@/lib/utils/format";
 import { Button } from "@/components/shared/ui/button";
 import { Card } from "@/components/shared/ui/card";
@@ -8,27 +7,20 @@ import { api, control, useAction } from "@/components/command/client";
 import { EvidenceItem, TaskLocation, useTask } from "@/components/command/evidence";
 import { Notice, Source, State } from "@/components/command/ui";
 import { currentEvidence } from "@/app/api/tasks/_lib/workflow";
+import type { ApiResponse } from "@/types/api";
 import type { TaskStatus, Zone } from "@/types/database";
 
-const extensions: Record<string, string> = {
-  "image/png": "png",
-  "image/jpeg": "jpg",
-  "image/webp": "webp",
-};
+const photoTypes = ["image/png", "image/jpeg", "image/webp"];
 
 async function upload(id: string, file: File) {
-  const client = createClient();
-  if (!extensions[file.type] || file.size > 5 * 1024 * 1024)
+  if (!photoTypes.includes(file.type) || file.size > 5 * 1024 * 1024)
     throw new Error("Choose a JPEG, PNG or WebP photo up to 5 MB.");
-  const {
-    data: { user },
-  } = await client.auth.getUser();
-  if (!user) throw new Error("Please sign in again.");
-  const path = [user.id, id, crypto.randomUUID() + "." + extensions[file.type]].join("/");
-  const bucket = client.storage.from("task-evidence");
-  const { error } = await bucket.upload(path, file, { contentType: file.type, upsert: false });
-  if (error) throw new Error("Photo upload failed. Check your connection and storage access.");
-  return path;
+  const form = new FormData();
+  form.set("photo", file);
+  const response = await fetch("/api/tasks/" + id + "/photo", { method: "POST", body: form });
+  const result: ApiResponse<{ path: string }> | null = await response.json().catch(() => null);
+  if (!result?.success) throw new Error(result?.message ?? "Photo upload failed. Please try again.");
+  return result.data.path;
 }
 
 export function Assignment({

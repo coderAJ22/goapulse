@@ -26,7 +26,7 @@ export async function assignPending(input: z.infer<typeof assignment>): Promise<
     const before = await getTask(auth, task);
     if (before.status !== "pending" || before.updated_at !== version)
       throw new OperationError("CONFLICT", "Task changed. Refresh and retry.");
-    const db = auth.supabase;
+    const { db } = auth;
     await validateWorker(db, worker, before.destination_id);
     const incident = before.incident_id ? await getIncident(auth, before.incident_id) : null;
     if (incident && ["resolved", "dismissed"].includes(incident.status))

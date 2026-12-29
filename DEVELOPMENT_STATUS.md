@@ -4,6 +4,11 @@ Update your own section whenever you complete a meaningful milestone, open a PR,
 
 **Last updated:** 2026-12-27 (Foundation established)
 
+
+> **2026-12-29: Supabase was replaced by a local database.** `lib/supabase/` is now `lib/db/`, `supabase/` is now `database/`, and `auth.supabase` is now `auth.db`. Setup and demo accounts are in `README.md`. Supabase tasks and blockers listed below no longer apply.
+>
+> Follow-ups: photos for the 10 new places (Member 1); fit the Command map to all 8 zones, since the outermost markers are cropped (Member 3).
+
 ---
 
 ## Foundation Checklist
@@ -11,8 +16,8 @@ Update your own section whenever you complete a meaningful milestone, open a PR,
 - [x] Next.js (App Router) + TypeScript + Tailwind CSS v4 scaffold
 - [x] shadcn/ui configuration (`components.json`) and minimal shared UI primitives
 - [x] Supabase client/server/middleware/admin wrappers (env-guarded placeholders)
-- [x] Initial 12-table SQL migration (`supabase/migrations/0001_initial_schema.sql`)
-- [x] Clearly labeled Goa demo seed (`supabase/seed.sql`)
+- [x] Initial 12-table SQL migration (`database/migrations/0001_initial_schema.sql`)
+- [x] Clearly labeled Goa demo seed (`database/seed.sql`)
 - [x] Explainable pressure-score engine starter (`lib/intelligence/pressure-engine.ts`)
 - [x] Team documentation (`AGENTS.md`, `docs/*`)
 - [x] GitHub remote connected and foundation pushed to `main` (`https://github.com/coderAJ22/placepulse`)
@@ -44,7 +49,7 @@ Update your own section whenever you complete a meaningful milestone, open a PR,
   - Waiting on Member 2: live `/api/intelligence/zones` and `/api/intelligence/recommendations` endpoints (plus confirmation on `/api/intelligence/overview`)
   - Waiting on Member 3: Command triage + `incident_updates` write flow so tourist reports show real verified resolutions in My Trips
 - **APIs Completed:** `GET/POST /api/itineraries`, `PATCH/DELETE /api/itineraries/[id]`, `POST /api/itineraries/generate`, `POST /api/reports`, `GET /api/reports/mine`
-- **Integration Status:** Ready for live integration (running on clearly labeled Goa demo fixtures aligned 1:1 with `supabase/seed.sql`)
+- **Integration Status:** Ready for live integration (running on clearly labeled Goa demo fixtures aligned 1:1 with `database/seed.sql`)
 
 ---
 
@@ -98,9 +103,9 @@ Update your own section whenever you complete a meaningful milestone, open a PR,
 - **Current Branch:** `feature/platform`
 - **Completed Tasks:**
   - Shared foundation, types, API response helper, health endpoint (`/api/health`), initial 12-table migration (`0001_initial_schema.sql`)
-  - Expanded idempotent Goa demo seed (`supabase/seed.sql`) with 11 facilities, 24 time-series `pressure_snapshots`, 7 `incidents`, 7 `incident_updates`, 4 `tasks`, 1 verified `task_evidence`, and `places.image_url` paths
-  - Security hardening migration (`supabase/migrations/0002_security_hardening.sql`) preventing profile role/assignment self-escalation, hardening incident inserts (`reporter_id = auth.uid()`, `status = 'reported'`, `is_demo = false`), and restricting field workers to safe task status transitions
-  - Storage buckets & RLS migration (`supabase/migrations/0003_storage_buckets.sql`) for `incident-photos` (private, 5 MB), `task-evidence` (private, 10 MB), and `place-media` (public, 5 MB)
+  - Expanded idempotent Goa demo seed (`database/seed.sql`) with 11 facilities, 24 time-series `pressure_snapshots`, 7 `incidents`, 7 `incident_updates`, 4 `tasks`, 1 verified `task_evidence`, and `places.image_url` paths
+  - Security hardening migration (`database/migrations/0002_security_hardening.sql`) preventing profile role/assignment self-escalation, hardening incident inserts (`reporter_id = auth.uid()`, `status = 'reported'`, `is_demo = false`), and restricting field workers to safe task status transitions
+  - Storage buckets & RLS migration (`database/migrations/0003_storage_buckets.sql`) for `incident-photos` (private, 5 MB), `task-evidence` (private, 10 MB), and `place-media` (public, 5 MB)
   - Shared backend utilities: `lib/supabase/env.ts`, `lib/supabase/storage.ts`, `lib/utils/validation.ts`, `lib/supabase/auth.ts` (`requireAuth`, `requireRole`), `lib/utils/incident-duplicates.ts`
   - Auth & session protection: updated `lib/supabase/middleware.ts` to protect `/command` and `/field` when Supabase is configured, added `/login` (`app/login/page.tsx`, `components/shared/login-form.tsx`), `/auth/callback`, `GET /api/auth/me`, `POST /api/auth/signout`, `PATCH /api/auth/profile`
   - Core discovery APIs: `GET /api/destinations`, `GET /api/destinations/[slug]`, `GET /api/destinations/[slug]/zones`, `GET /api/places`, `GET /api/places/[id]`

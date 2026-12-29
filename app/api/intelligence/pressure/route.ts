@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-import { requireRole } from "@/lib/supabase/auth";
+import { createAdminDb } from "@/lib/db/server";
+import { requireRole } from "@/lib/db/auth";
 import { apiError, apiSuccess } from "@/lib/utils/api-response";
 import { ANALYST_ROLES, handle, uuidSchema, validationError } from "@/lib/intelligence/http";
 import { calculatePressureScore } from "@/lib/intelligence/pressure-engine";
@@ -66,16 +66,13 @@ export async function POST(request: Request) {
 
     const parsed = zoneSchema.safeParse(body);
     if (!parsed.success) return validationError(parsed.error);
-    if (parsed.data.persist && !process.env.SUPABASE_SERVICE_ROLE_KEY) {
-      return apiError("SERVICE_UNAVAILABLE", "Saving pressure snapshots is not configured on this server.");
-    }
 
-    const { snapshot, ...calculation } = await recalculateZone(auth.supabase, {
+    const { snapshot, ...calculation } = await recalculateZone(auth.db, {
       zoneId: parsed.data.zone_id,
       occupancyRatio: parsed.data.occupancy_ratio,
       trafficIndex: parsed.data.traffic_index,
     });
-    const saved = parsed.data.persist ? await saveSnapshot(createAdminSupabaseClient(), snapshot) : null;
+    const saved = parsed.data.persist ? await saveSnapshot(await createAdminDb(), snapshot) : null;
     return apiSuccess(
       { mode: "zone", persisted: saved !== null, snapshot_id: saved?.id ?? null, ...calculation },
       saved ? "Zone pressure recalculated and saved." : "Zone pressure recalculated (not saved).",

@@ -4,7 +4,7 @@ import {
   STORAGE_BUCKETS,
   buildStorageObjectPath,
   validateStorageFile,
-} from "../lib/supabase/storage.ts";
+} from "../lib/db/storage.ts";
 import {
   profileUpdateSchema,
   safeRedirectPath,

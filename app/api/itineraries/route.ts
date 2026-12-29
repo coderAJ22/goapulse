@@ -1,34 +1,21 @@
 import { apiError, apiSuccess } from "@/lib/utils/api-response";
 import { createItinerarySchema } from "@/components/explore/lib/validation";
-import {
-  createServerSupabaseClient,
-  isSupabaseServerConfigured,
-} from "@/lib/supabase/server";
+import { createServerDb } from "@/lib/db/server";
 import type { SavedItinerary } from "@/types/database";
 
 export async function GET() {
-  if (!isSupabaseServerConfigured()) {
-    return apiError(
-      "SERVICE_UNAVAILABLE",
-      "Supabase is not configured yet. Itineraries saved in this session are kept locally in your browser."
-    );
-  }
-
   try {
-    const supabase = await createServerSupabaseClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    const db = await createServerDb();
+    const user = db.user;
 
-    if (authError || !user) {
+    if (!user) {
       return apiError(
         "UNAUTHORIZED",
         "Sign in to view your saved cloud itineraries."
       );
     }
 
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("saved_itineraries")
       .select("*")
       .eq("user_id", user.id)
@@ -48,13 +35,6 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  if (!isSupabaseServerConfigured()) {
-    return apiError(
-      "SERVICE_UNAVAILABLE",
-      "Supabase is not configured yet. Save trips locally in demo mode until Member 4 connects Supabase."
-    );
-  }
-
   let body: unknown;
   try {
     body = await request.json();
@@ -70,20 +50,17 @@ export async function POST(request: Request) {
   }
 
   try {
-    const supabase = await createServerSupabaseClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    const db = await createServerDb();
+    const user = db.user;
 
-    if (authError || !user) {
+    if (!user) {
       return apiError(
         "UNAUTHORIZED",
         "Sign in to save itineraries to your account."
       );
     }
 
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("saved_itineraries")
       .insert({
         user_id: user.id,

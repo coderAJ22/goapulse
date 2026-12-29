@@ -1,5 +1,5 @@
 /**
- * Reads supabase/seed.sql so the demo refresh uses the team's own data instead
+ * Reads database/seed.sql so the Explore fallback and the tests use the team's own data instead
  * of a second copy. Supports only the SQL that file uses, and throws on anything
  * else rather than guessing.
  */
