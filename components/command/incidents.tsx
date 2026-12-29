@@ -48,7 +48,7 @@ export function IncidentTable({
         <tbody>
           {items.map((i) => (
             <tr className={row} key={i.id}>
-              <td className="min-w-64 max-w-md space-y-1.5">
+              <td data-field="Incident" className="min-w-64 max-w-md space-y-1.5">
                 <button
                   className="text-left font-medium hover:text-primary hover:underline [overflow-wrap:anywhere]"
                   onClick={() => onIncident(i.id)}
@@ -56,20 +56,22 @@ export function IncidentTable({
                   {i.title}
                 </button>
                 {compact && (
-                  <div className="text-xs text-muted-foreground">{zoneName(data.zones, i.zone_id)}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {zoneName(data.zones, i.zone_id)}
+                  </div>
                 )}
                 <Source item={i} />
               </td>
               {!compact && (
                 <>
-                  <td>{label(i.category)}</td>
-                  <td>{zoneName(data.zones, i.zone_id)}</td>
+                  <td data-field="Category">{label(i.category)}</td>
+                  <td data-field="Zone">{zoneName(data.zones, i.zone_id)}</td>
                 </>
               )}
-              <td>
+              <td data-field="Severity">
                 <State value={i.severity} />
               </td>
-              <td>
+              <td data-field="Status">
                 <State value={i.status} />
               </td>
             </tr>
@@ -211,7 +213,9 @@ export function IncidentDetail({
                   disabled={
                     s === "assigned" &&
                     i.status !== "assigned" &&
-                    !tasks.some((t) => t.assigned_to && !["verified", "cancelled"].includes(t.status))
+                    !tasks.some(
+                      (t) => t.assigned_to && !["verified", "cancelled"].includes(t.status),
+                    )
                   }
                 >
                   {label(s)}

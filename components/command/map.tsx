@@ -2,19 +2,21 @@
 
 import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
+import { drawCoast } from "./goa-map";
+import { LocateFixed } from "lucide-react";
 import "leaflet/dist/leaflet.css";
 import type { Destination, Facility, Incident, PressureSnapshot, Zone } from "@/types/database";
 import type { Reading } from "@/components/command/data";
 import { formatTimestamp } from "@/lib/utils/format";
 
-const colors = {
-  low: "#15803d",
-  moderate: "#2563eb",
-  elevated: "#b77905",
-  high: "#c2410c",
-  critical: "#bc2626",
+const offsets: Record<string, [number, number, string]> = {
+  "chapora-anjuna": [-14, -15, "Chapora"],
+  "north-coast-hub": [-34, 16, "Baga"],
+  "panaji-heritage": [20, 0, "Panaji"],
+  "south-coast-calm": [0, 0, "South Goa"],
 };
 type Props = {
+  overview: boolean;
   destination: Destination;
   zones: Zone[];
   readings: Reading[];
@@ -30,19 +32,19 @@ function text(value: string) {
   node.textContent = value;
   return node;
 }
-function marker(snapshot: PressureSnapshot | null | undefined) {
-  const color = snapshot ? colors[snapshot.pressure_level] : "#475569";
+function marker(snapshot: PressureSnapshot | null | undefined, label?: string, left?: boolean) {
   const node = text(snapshot ? String(snapshot.pressure_score) : "–");
-  node.style.cssText =
-    "display:grid;place-items:center;width:34px;height:34px;border-radius:50%;color:white;border:2px solid white;font:bold 14px system-ui;background:" +
-    color +
-    ";box-shadow:0 0 0 6px " +
-    color +
-    "40,0 2px 5px #0f172a50";
-  return L.divIcon({ html: node, iconSize: [34, 34], className: "" });
+  node.className = "ops-score";
+  node.dataset.level = snapshot?.pressure_level || "";
+  if (label) {
+    const tag = text(label);
+    tag.className = left ? "ops-left" : "ops-right";
+    node.appendChild(tag);
+  }
+  return L.divIcon({ html: node, iconSize: [36, 36], className: "ops-pin" });
 }
-
 export function MapView({
+  overview,
   destination,
   zones,
   readings,
@@ -52,6 +54,8 @@ export function MapView({
   onIncident,
 }: Props) {
   const ref = useRef<HTMLDivElement>(null);
+  const regional = overview && destination.slug === "goa";
+  const reset = useRef<() => void>(() => {});
   const [tilesUnavailable, setTilesUnavailable] = useState(false);
   const mapRef = useRef<L.Map | null>(null);
   const callbacks = useRef({ onZone, onIncident });
@@ -60,39 +64,65 @@ export function MapView({
   }, [onZone, onIncident]);
 
   useEffect(() => {
-    const map = L.map(ref.current!, { scrollWheelZoom: false, zoomControl: false, zoomSnap: 0.25 });
-    mapRef.current = map;
-    L.control.zoom({ position: "topright" }).addTo(map);
-    const tiles = L.tileLayer(
-      process.env.NEXT_PUBLIC_OSM_TILE_URL || "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-      {
-        maxZoom: 19,
-        attribution:
-          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
-      },
-    ).addTo(map);
-    tiles.on("load", () => {
-      const images = tiles.getContainer()?.querySelectorAll("img.leaflet-tile");
-      setTilesUnavailable(
-        !!images?.length &&
-          !Array.from(images).some((img) => (img as HTMLImageElement).naturalWidth > 0),
-      );
+    const map = L.map(ref.current!, {
+      scrollWheelZoom: false,
+      zoomControl: false,
+      zoomSnap: 0.0625,
+      zoomDelta: 0.65,
+      maxBoundsViscosity: 1,
     });
-    const resize = new ResizeObserver(() => map.invalidateSize());
+    mapRef.current = map;
+    map.attributionControl.setPrefix(false);
+    L.control.zoom({ position: "topright" }).addTo(map);
+    let teardown: (() => void) | undefined;
+    if (regional) {
+      teardown = drawCoast(map);
+    } else {
+      const tiles = L.tileLayer(
+        process.env.NEXT_PUBLIC_OSM_TILE_URL || "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        {
+          maxZoom: 19,
+          attribution:
+            '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
+        },
+      ).addTo(map);
+      tiles.on("load", () => {
+        const images = tiles.getContainer()?.querySelectorAll("img.leaflet-tile");
+        setTilesUnavailable(
+          !!images?.length &&
+            !Array.from(images).some((img) => (img as HTMLImageElement).naturalWidth > 0),
+        );
+      });
+    }
+    let previousSize = "";
+    const resize = new ResizeObserver(() => {
+      const frame = ref.current;
+      if (!frame?.clientWidth) return;
+      const size = frame.clientWidth + "x" + frame.clientHeight;
+      map.invalidateSize();
+      if (previousSize !== size && regional) reset.current();
+      previousSize = size;
+    });
     resize.observe(ref.current!);
     return () => {
       resize.disconnect();
+      teardown?.();
       map.remove();
       mapRef.current = null;
     };
-  }, []);
+  }, [regional]);
 
   useEffect(() => {
     const map = mapRef.current!;
     const layer = L.layerGroup().addTo(map);
     const points: L.LatLngTuple[] = [];
     const center: L.LatLngTuple = [destination.center_lat, destination.center_lng];
-    const labels: { anchor: L.LatLngTuple; badge: L.Marker; line: L.Polyline }[] = [];
+    const labels: {
+      anchor: L.LatLngTuple;
+      badge: L.Marker;
+      line: L.Polyline;
+      offset?: [number, number, string];
+    }[] = [];
     for (const z of zones) {
       const coords: L.LatLngTuple = [z.center_lat, z.center_lng];
       points.push(coords);
@@ -109,14 +139,43 @@ export function MapView({
             .filter(Boolean)
             .join(" · ")
         : "No reading";
-      const badge = L.marker(coords, { icon: marker(s), title: z.name })
+      // Show the source score at its zone centre without inventing readings between zones.
+      if (overview && s) {
+        const field = document.createElement("span");
+        field.dataset.level = s.pressure_level;
+        field.className = "ops-heat-point";
+        L.marker(coords, {
+          icon: L.divIcon({ html: field, iconSize: [1, 1], className: "ops-heat-anchor" }),
+          interactive: false,
+          keyboard: false,
+          pane: "overlayPane",
+        }).addTo(layer);
+      }
+      const offset = regional ? offsets[z.slug] : undefined;
+      const badge = L.marker(coords, {
+        icon: marker(s, offset?.[2], (offset?.[0] ?? 0) <= 0),
+        title: z.name,
+        alt: z.name + " · " + summary,
+      })
         .bindTooltip(text(z.name + " · " + summary))
         .on("click", () => callbacks.current.onZone(z.id))
         .addTo(layer);
-      const line = L.polyline([], { weight: 2, color: "#334155", interactive: false }).addTo(layer);
-      labels.push({ anchor: coords, badge, line });
+      badge.getElement()?.setAttribute("aria-label", z.name + " · " + summary);
+      const line = L.polyline([], { weight: 1.6, color: "#567395", interactive: false }).addTo(
+        layer,
+      );
+      if (offset && (offset[0] || offset[1]))
+        L.circleMarker(coords, {
+          radius: 3,
+          weight: 1,
+          color: "white",
+          fillColor: "#36547d",
+          fillOpacity: 1,
+          interactive: false,
+        }).addTo(layer);
+      labels.push({ anchor: coords, badge, line, offset });
     }
-    if (zones.length !== 1) {
+    if (!regional && zones.length !== 1) {
       points.push(center);
       L.circleMarker(center, {
         color: "white",
@@ -164,17 +223,25 @@ export function MapView({
         .on("click", () => callbacks.current.onIncident(i.id))
         .addTo(layer);
     }
-    map.fitBounds(points, {
-      padding: [36, 36],
-      maxZoom: zones.length === 1 ? 15 : destination.default_zoom + 1,
-      animate: false,
-    });
+    reset.current = () => {
+      map.fitBounds(points.length ? points : [center], {
+        paddingTopLeft: regional ? [30, 62] : [36, 36],
+        paddingBottomRight: regional ? [30, 48] : [36, 36],
+        maxZoom: zones.length === 1 ? 15 : destination.default_zoom + 1,
+        animate: false,
+      });
+    };
+    reset.current();
     // Keep the coordinate fixed and use a leader line for a score that would cover another label.
     function positionLabels() {
       const occupied: L.Point[] = [];
-      for (const { anchor, badge, line } of labels) {
+      for (const { anchor, badge, line, offset } of labels) {
         const point = map.latLngToLayerPoint(anchor);
-        let target = point;
+        let target = offset ? point.add([offset[0], offset[1]]) : point;
+        if (offset && offset[0] < 0) {
+          const min = map.containerPointToLayerPoint([offset[2] === "Baga" ? 69 : 83, 0]);
+          if (map.getZoom() < 10.1 && point.x > min.x && target.x < min.x) target.x = min.x;
+        }
         for (let step = 1; occupied.some((p) => p.distanceTo(target) < 45); step++) {
           target = point.add([Math.ceil(step / 2) * 48 * (step % 2 ? 1 : -1), 0]);
         }
@@ -190,7 +257,7 @@ export function MapView({
       map.off("zoomend", positionLabels);
       layer.remove();
     };
-  }, [destination, zones, readings, incidents, facilities]);
+  }, [destination, zones, readings, incidents, facilities, regional, overview]);
   return (
     <div className="relative h-full">
       <div
@@ -199,6 +266,15 @@ export function MapView({
         aria-label="Interactive destination map"
         className="isolate z-0 h-full min-h-72 w-full bg-slate-100"
       />
+      <button
+        className="ops-center"
+        type="button"
+        title="Recenter map"
+        aria-label="Recenter map"
+        onClick={() => reset.current()}
+      >
+        <LocateFixed size={18} />
+      </button>
       {tilesUnavailable && (
         <p
           role="status"

@@ -39,7 +39,11 @@ export function PressureChart({ data, intel }: { data: Operations; intel?: Intel
             />
             <YAxis {...axis} domain={[0, 100]} />
             <Tooltip labelFormatter={(v) => formatTimestamp(String(v))} />
-            <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 11, paddingLeft: 22 }} />
+            <Legend
+              iconType="circle"
+              iconSize={8}
+              wrapperStyle={{ fontSize: 11, paddingLeft: 22 }}
+            />
             {data.zones.map((z, i) => (
               <Line
                 key={z.id}
@@ -132,12 +136,16 @@ export function Analytics({ data, intel }: { data: Operations; intel?: Intellige
                 const tasks = data.tasks.filter((t) => !z.id || t.zone_id === z.id);
                 return (
                   <tr key={z.id} className={row + (!z.id ? " font-semibold" : "")}>
-                    <td>{z.name}</td>
-                    <td>{incidents.filter(isOpen).length}</td>
-                    <td>{incidents.filter((i) => i.status === "resolved").length}</td>
-                    <td>{resolution(incidents)}</td>
-                    <td>{tasks.filter((t) => t.status === "verified").length}</td>
-                    <td>{rate(tasks)}</td>
+                    <td data-field="Zone">{z.name}</td>
+                    <td data-field="Open incidents">{incidents.filter(isOpen).length}</td>
+                    <td data-field="Resolved">
+                      {incidents.filter((i) => i.status === "resolved").length}
+                    </td>
+                    <td data-field="Avg. resolution">{resolution(incidents)}</td>
+                    <td data-field="Tasks verified">
+                      {tasks.filter((t) => t.status === "verified").length}
+                    </td>
+                    <td data-field="Completion">{rate(tasks)}</td>
                   </tr>
                 );
               })}

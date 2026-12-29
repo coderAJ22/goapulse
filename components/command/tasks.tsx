@@ -63,7 +63,7 @@ export function Tasks({ data, onTask }: { data: Operations; onTask: (id: string)
             <tbody>
               {tasks.map((t) => (
                 <tr key={t.id} className={row}>
-                  <td className="min-w-60 max-w-sm space-y-1">
+                  <td data-field="Task" className="min-w-60 max-w-sm space-y-1">
                     <button
                       className="text-left font-medium hover:text-primary hover:underline [overflow-wrap:anywhere]"
                       onClick={() => onTask(t.id)}
@@ -75,12 +75,14 @@ export function Tasks({ data, onTask }: { data: Operations; onTask: (id: string)
                       {zoneName(data.zones, t.zone_id)}
                     </p>
                   </td>
-                  <td>{workerName(data.workers, t.assigned_to)}</td>
-                  <td>
+                  <td data-field="Assigned to">{workerName(data.workers, t.assigned_to)}</td>
+                  <td data-field="Priority">
                     <State value={t.priority} />
                   </td>
-                  <td className="text-xs">{t.due_at ? formatTimestamp(t.due_at) : "—"}</td>
-                  <td>
+                  <td data-field="Due" className="text-xs">
+                    {t.due_at ? formatTimestamp(t.due_at) : "—"}
+                  </td>
+                  <td data-field="Status">
                     <State value={t.status} />
                   </td>
                 </tr>
@@ -135,7 +137,8 @@ export function CreateTask({
       onSubmit={submit}
     >
       <p className="text-muted-foreground">
-        {data.destination.name} · {data.destination.is_demo ? "Demo assignment" : "Field assignment"}
+        {data.destination.name} ·{" "}
+        {data.destination.is_demo ? "Demo assignment" : "Field assignment"}
       </p>
       <label>
         Zone
@@ -223,7 +226,9 @@ export function CreateTask({
         <select
           className={control}
           name="priority"
-          defaultValue={incident?.severity === "critical" ? "urgent" : incident?.severity || "medium"}
+          defaultValue={
+            incident?.severity === "critical" ? "urgent" : incident?.severity || "medium"
+          }
         >
           {priorities.map((p) => (
             <option key={p} value={p}>
@@ -337,7 +342,9 @@ export function TaskReview({
           className="block text-left font-medium text-primary hover:underline"
           onClick={() => onIncident(incident.id)}
         >
-          {t.status === "verified" && isOpen(incident) ? "Review and resolve incident" : "Open incident"}{" "}
+          {t.status === "verified" && isOpen(incident)
+            ? "Review and resolve incident"
+            : "Open incident"}{" "}
           · {incident.title} →
         </button>
       )}
