@@ -268,7 +268,7 @@ select {
   --wash: #e4edf8;
 }
 [data-pressure="low"] {
-  --tone: #008557;
+  --tone: #006c46;
   --wash: #d7fae9;
 }
 [data-pressure="moderate"] {
@@ -276,15 +276,15 @@ select {
   --wash: #dfedff;
 }
 [data-pressure="elevated"] {
-  --tone: #c67600;
+  --tone: #8f5200;
   --wash: #fff1c6;
 }
 [data-pressure="high"] {
-  --tone: #dc5813;
+  --tone: #ad3f0c;
   --wash: #ffe6ce;
 }
 [data-pressure="critical"] {
-  --tone: #d12d42;
+  --tone: #b51f32;
   --wash: #ffe3e7;
 }
 .pp-status a {

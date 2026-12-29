@@ -24,7 +24,7 @@ export function PlaceCard({
   const href = "/explore/places/" + place.slug;
   return (
     <article className={"pp-place" + (compact ? " pp-wide" : "")}>
-      <Link className="pp-picture" href={href} aria-label={"View " + place.name}>
+      <Link className="pp-picture" href={href}>
         {place.image_url && !failed ? (
           <Image
             fill
@@ -35,7 +35,7 @@ export function PlaceCard({
             onError={() => fail(true)}
           />
         ) : (
-          <TreePalm />
+          <><TreePalm /><span className="sr-only">{place.name}</span></>
         )}
         <span className="pp-level" data-pressure={level}>
           <i />

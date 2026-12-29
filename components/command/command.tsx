@@ -197,7 +197,6 @@ function Workspace({
         <button
           type="button"
           key={key}
-          aria-label={key}
           aria-current={key === tab ? "page" : undefined}
           onClick={() => navigate(key)}
         >

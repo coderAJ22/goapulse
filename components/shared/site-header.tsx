@@ -89,7 +89,7 @@ export function SiteHeader({
   return (
     <header className="ops-head" ref={root}>
       <div className="ops-head-row">
-        <Link href="/" aria-label="PlacePulse home" className="ops-logo">
+        <Link href="/" title="Home" className="ops-logo">
           <DestinationMark />
           <span>
             <b>
@@ -121,7 +121,7 @@ export function SiteHeader({
             type="button"
             ref={account}
             className="ops-who"
-            aria-label="Account menu"
+            aria-label={`Account menu · ${displayName}`}
             aria-expanded={popup === "account"}
             onClick={() => show(popup === "account" ? null : "account")}
           >
@@ -130,7 +130,7 @@ export function SiteHeader({
             <ChevronDown size={16} />
           </button>
         ) : (
-          <Link href="/login" className="ops-who" aria-label="Sign in or sign up">
+          <Link href="/login" className="ops-who" aria-label="Login / Sign Up">
             <UserRound size={19} />
             <span>Login / Sign Up</span>
           </Link>

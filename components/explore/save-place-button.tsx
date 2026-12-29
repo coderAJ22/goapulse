@@ -29,7 +29,7 @@ export function SavePlaceButton({ placeId, placeName }: SavePlaceButtonProps) {
       variant={saved ? "secondary" : "outline"}
       onClick={handleClick}
       aria-pressed={saved}
-      aria-label={saved ? `Remove ${placeName} from saved places` : `Save ${placeName}`}
+      aria-label={saved ? `Saved · ${placeName}` : `Save place · ${placeName}`}
     >
       <Heart
         className={cn("h-4 w-4", saved && "fill-[#dc2626] text-[#dc2626]")}
