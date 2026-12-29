@@ -77,6 +77,14 @@ node --env-file=.env.local --experimental-strip-types lib/intelligence/demo/refr
 node --env-file=.env.local --experimental-strip-types lib/intelligence/demo/refresh-demo.ts --confirm <project-ref>
 ```
 
+To keep the readings moving during the demo, leave this running in a second terminal. It updates each zone's current demo reading every minute, and `/intelligence` picks up changes within 30 seconds. Other pages show them on reload.
+
+```powershell
+node --env-file=.env.local --experimental-strip-types lib/intelligence/demo/live-demo.ts --confirm <project-ref>
+```
+
+Visitors and traffic drift by up to 12% and 0.08 around the seeded values, so scores move a few points and will not match the walkthrough numbers below exactly. Stop it and refresh again to get those back. After a long pause, such as the laptop sleeping, refresh first and then restart it.
+
 Staff steps need an authority account; see `supabase/DEMO_ROLES.md`.
 
 ### Suggested walkthrough
@@ -96,7 +104,7 @@ Recalculating without changes moves the seeded scores (North Coast Hub 74 to 71,
 `npm test` needs Node 22.18 or later. On older Node 22 versions:
 
 ```powershell
-node --experimental-strip-types --test tests/outlook-redirect.test.ts tests/intelligence.test.ts tests/pressure-engine.test.ts tests/incident-duplicates.test.ts
+node --experimental-strip-types --test tests/live-reading.test.ts tests/outlook-redirect.test.ts tests/intelligence.test.ts tests/pressure-engine.test.ts tests/incident-duplicates.test.ts
 ```
 
 ## Limitations
