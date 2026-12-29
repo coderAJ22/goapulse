@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AutoRefresh } from "@/components/intelligence/auto-refresh";
 import { IntelligenceDashboard } from "@/components/intelligence/intelligence-dashboard";
 import { SiteHeader } from "@/components/shared/site-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/shared/ui/card";
@@ -44,6 +45,10 @@ export default async function IntelligencePage() {
           <p className="max-w-2xl text-sm leading-6 text-[var(--muted-foreground)]">
             See which zones are under pressure, where they are heading, and what happens if visitors are redirected.
           </p>
+          <AutoRefresh
+            loadedAt={new Date().toISOString()}
+            timeZone={result.ok ? result.data.destination.timezone : "Asia/Kolkata"}
+          />
         </div>
         {result.ok ? (
           <IntelligenceDashboard
