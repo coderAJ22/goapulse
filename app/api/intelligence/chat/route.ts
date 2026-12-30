@@ -1,6 +1,5 @@
-import Anthropic from "@anthropic-ai/sdk";
 import { createServerDb } from "@/lib/db/server";
-import { answerQuestion, describeFailure } from "@/lib/intelligence/assistant/assistant";
+import { answerQuestion } from "@/lib/intelligence/assistant/assistant";
 import { EVERYONE, PER_VISITOR, RateLimiter } from "@/lib/intelligence/assistant/rate-limit";
 import { chatRequestSchema } from "@/lib/intelligence/assistant/request";
 import { validationError } from "@/lib/intelligence/http";
@@ -9,7 +8,6 @@ import type { AssistantEvent } from "@/types/intelligence";
 
 export const dynamic = "force-dynamic";
 
-const TIMEOUT_MS = 45_000;
 const limiter = new RateLimiter();
 
 const visitorKey = (request: Request) =>
@@ -17,7 +15,7 @@ const visitorKey = (request: Request) =>
 
 /** Public, read-only assistant. Success is a stream with one AssistantEvent per line, as JSON. */
 export async function POST(request: Request) {
-  // Another site's form cannot send this content type, so it cannot spend our credit from a visitor's browser.
+  // Another site's form cannot send this content type, so it cannot use up our quota from a visitor's browser.
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
     return apiError("BAD_REQUEST", "Send the question as JSON.");
   }
@@ -45,17 +43,15 @@ export async function POST(request: Request) {
   async function* events(): AsyncGenerator<AssistantEvent> {
     try {
       yield* answerQuestion({
-        // Reads ANTHROPIC_API_KEY, or a sign-in made with `ant auth login`.
-        client: new Anthropic({ timeout: TIMEOUT_MS, maxRetries: 1 }),
+        connection: { apiKey: process.env.GROQ_API_KEY, signal: abort.signal },
         context: { db, destination: process.env.NEXT_PUBLIC_DEFAULT_DESTINATION || "goa" },
         messages,
         selectedZone: zone,
-        signal: abort.signal,
       });
     } catch (error) {
       if (abort.signal.aborted) return;
       console.error("[assistant] Answer failed", error);
-      yield { type: "error", message: describeFailure(error) };
+      yield { type: "error", message: "The assistant couldn't answer that. Please try again." };
     }
   }
 

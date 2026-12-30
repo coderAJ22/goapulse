@@ -6,7 +6,7 @@ import { MapPin, MessageCircle, Send, Square, X } from "lucide-react";
 import { Button } from "@/components/shared/ui/button";
 import { MAX_ANSWER_LENGTH, MAX_MESSAGES, MAX_QUESTION_LENGTH } from "@/lib/intelligence/assistant/limits";
 import type { ApiErrorResponse } from "@/types/api";
-import type { AssistantEvent, AssistantMessage, AssistantPlaceLink } from "@/types/intelligence";
+import type { AssistantBasis, AssistantEvent, AssistantMessage, AssistantPlaceLink } from "@/types/intelligence";
 
 interface Turn {
   question: string;
@@ -14,7 +14,14 @@ interface Turn {
   status: string | null;
   error: string | null;
   places: AssistantPlaceLink[];
+  basis: AssistantBasis | null;
 }
+
+const BASIS_LABELS: Record<AssistantBasis, string> = {
+  ai: "AI answer",
+  ai_web: "AI answer, using a web search",
+  built_in: "Built-in answer. The AI is unavailable right now.",
+};
 
 const THINKING = "Thinking";
 const FAILED = "The assistant can't be reached. Check the connection and try again.";
@@ -23,7 +30,7 @@ const STARTERS = [
   "Where is it quiet right now?",
   "Where should I go instead of Baga Beach?",
   "Is this area busy right now?",
-  "Which beach is best this evening?",
+  "What is the weather forecast for Goa tomorrow?",
 ];
 
 function applyEvent(turn: Turn, event: AssistantEvent): Turn {
@@ -32,10 +39,8 @@ function applyEvent(turn: Turn, event: AssistantEvent): Turn {
       return { ...turn, status: event.text };
     case "text":
       return { ...turn, status: null, answer: turn.answer + event.text };
-    case "reset":
-      return { ...turn, status: turn.status ?? THINKING, answer: "" };
     case "done":
-      return { ...turn, status: null, places: event.places };
+      return { ...turn, status: null, places: event.places, basis: event.basis };
     case "error":
       return { ...turn, status: null, answer: "", error: event.message };
   }
@@ -108,7 +113,7 @@ export function AssistantPanel({ zone, isDemo }: AssistantPanelProps) {
 
     setDraft("");
     setAnswering(true);
-    setTurns((all) => [...all, { question, answer: "", status: THINKING, error: null, places: [] }]);
+    setTurns((all) => [...all, { question, answer: "", status: THINKING, error: null, places: [], basis: null }]);
     input.current?.focus();
     try {
       const response = await fetch("/api/intelligence/chat", {
@@ -150,7 +155,7 @@ export function AssistantPanel({ zone, isDemo }: AssistantPanelProps) {
         className="fixed bottom-4 right-4 z-40 rounded-full shadow-lg sm:bottom-6 sm:right-6"
       >
         <MessageCircle aria-hidden className="h-5 w-5" />
-        Ask about Goa
+        Ask anything
       </Button>
     );
   }
@@ -167,7 +172,7 @@ export function AssistantPanel({ zone, isDemo }: AssistantPanelProps) {
       <header className="flex items-start justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
         <div className="min-w-0">
           <h2 id="assistant-title" className="text-sm font-semibold">
-            Ask about Goa
+            Ask anything
           </h2>
           <p className="truncate text-xs text-[var(--muted-foreground)]">Viewing {zone.name}</p>
         </div>
@@ -179,7 +184,7 @@ export function AssistantPanel({ zone, isDemo }: AssistantPanelProps) {
       <div ref={log} className="flex-1 space-y-5 overflow-y-auto px-4 py-4 text-sm leading-6">
         {turns.length === 0 ? (
           <div className="space-y-3">
-            <p>Ask where it is quiet, when to go, or where to go instead.</p>
+            <p>Ask where it is quiet, where to go instead, or anything else.</p>
             <ul className="space-y-2">
               {STARTERS.map((starter) => (
                 <li key={starter}>
@@ -207,6 +212,7 @@ export function AssistantPanel({ zone, isDemo }: AssistantPanelProps) {
               <p className="animate-pulse text-[var(--muted-foreground)] motion-reduce:animate-none">{turn.status}…</p>
             ) : null}
             {turn.error ? <p className="rounded-lg bg-[var(--surface-muted)] px-3 py-2">{turn.error}</p> : null}
+            {turn.basis ? <p className="text-xs text-[var(--muted-foreground)]">{BASIS_LABELS[turn.basis]}</p> : null}
             {turn.places.length > 0 ? (
               <ul className="flex flex-wrap gap-2">
                 {turn.places.map((place) => (
@@ -266,8 +272,8 @@ export function AssistantPanel({ zone, isDemo }: AssistantPanelProps) {
           )}
         </div>
         <p className="mt-2 text-xs leading-5 text-[var(--muted-foreground)]">
-          {isDemo ? "Crowd data is simulated for this demo. " : ""}AI answers can be wrong. Questions go to Anthropic, so leave
-          out personal details.
+          {isDemo ? "Crowd data is simulated for this demo. " : ""}AI answers can be wrong. Questions go to Groq, so leave out
+          personal details.
         </p>
       </form>
     </section>

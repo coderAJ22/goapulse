@@ -17,12 +17,13 @@ export interface LookupContext {
 
 const MAX_PLACES = 12;
 
-const normalize = (text: string) =>
+export const normalize = (text: string) =>
   text
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 
+/** Kept short, because the free AI plan limits how much text can be sent each minute. */
 export async function lookUpZones({ db, destination, now = new Date() }: LookupContext) {
   const data = await getOutlook(db, { destination, staff: false, now });
   return {
@@ -42,17 +43,12 @@ export async function lookUpZones({ db, destination, now = new Date() }: LookupC
       score_out_of_100: zone.score,
       feels_like: zone.plain_language?.analogy ?? null,
       crowd: zone.plain_language?.headline ?? null,
-      what_you_would_notice: (zone.plain_language?.signals ?? []).flatMap((s) =>
-        s.text ? [`${s.label}: ${s.text}`] : []
-      ),
-      compared_with_other_zones: zone.plain_language?.comparison.across_zones ?? null,
       compared_with_usual: zone.plain_language?.comparison.versus_usual?.text ?? null,
       next_few_hours: describeOutlook(outlook),
       tip: zone.plain_language?.tip ?? null,
       weather: zone.weather && zone.weather.level !== "none" ? zone.weather.summary : null,
       reading_age_minutes: zone.age_minutes,
       out_of_date: zone.freshness === "stale",
-      confidence: zone.confidence,
     })),
   };
 }
@@ -65,7 +61,8 @@ async function loadPlaces({ db, destination }: LookupContext) {
 
 export async function lookUpPlaces(
   context: LookupContext,
-  filter: { search?: string; category?: string; zone?: string }
+  filter: { search?: string | null; category?: string | null; zone?: string | null },
+  limit = MAX_PLACES
 ) {
   const { places, zoneById } = await loadPlaces(context);
   const words = normalize(filter.search ?? "").split(" ").filter(Boolean);
@@ -78,7 +75,7 @@ export async function lookUpPlaces(
   });
   return {
     total: matches.length,
-    places: matches.slice(0, MAX_PLACES).map((place) => ({
+    places: matches.slice(0, limit).map((place) => ({
       id: place.id,
       name: place.name,
       category: place.category,

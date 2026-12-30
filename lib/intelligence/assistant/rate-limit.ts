@@ -1,5 +1,5 @@
 /**
- * Keeps one visitor, or a script, from running up the AI bill. Counts are held
+ * Keeps one visitor, or a script, from using up the AI quota. Counts are held
  * in memory, which suits a single server. Several servers would need a shared store.
  */
 export interface RateLimit {
@@ -9,7 +9,7 @@ export interface RateLimit {
 
 const MINUTE = 60_000;
 export const PER_VISITOR: RateLimit = { max: 15, windowMs: 10 * MINUTE };
-/** A visitor's address can be faked, so this cap is the one that bounds the cost. */
+/** A visitor's address can be faked, so this cap is the one that protects the quota. */
 export const EVERYONE: RateLimit = { max: 200, windowMs: 60 * MINUTE };
 
 const MAX_KEYS = 1000;

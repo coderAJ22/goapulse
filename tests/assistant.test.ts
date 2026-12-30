@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import Anthropic from "@anthropic-ai/sdk";
 import { openDatabase, type Database } from "../lib/db/engine.ts";
 import { adminClientFor, prepare } from "../lib/db/local.ts";
 import type { DbClient } from "../lib/db/query.ts";
-import { answerQuestion, ASSISTANT_MODEL, describeFailure, linkPlaces } from "../lib/intelligence/assistant/assistant.ts";
+import { answerQuestion, linkPlaces, toPlainText } from "../lib/intelligence/assistant/assistant.ts";
+import { answerFromRules, CANNOT_ANSWER } from "../lib/intelligence/assistant/built-in-answers.ts";
 import { lookUpAlternatives, lookUpPlaces, lookUpZones } from "../lib/intelligence/assistant/lookups.ts";
 import { RateLimiter } from "../lib/intelligence/assistant/rate-limit.ts";
 import { chatRequestSchema } from "../lib/intelligence/assistant/request.ts";
@@ -57,137 +57,163 @@ test("alternatives are found from part of a name, and an unknown place is report
   assert.deepEqual(unknown.alternatives, []);
 });
 
-/* Conversation, with scripted replies in place of the AI */
+/* Conversation, with scripted replies in place of Groq */
 
-type Block = { text: string } | { tool: string; input: object };
-interface Reply {
-  blocks: Block[];
-  stop: string;
-}
+type Reply = { text: string } | { tool: string; input: unknown } | { status: number };
 
-function toStream({ blocks, stop }: Reply): Response {
-  const events: Array<Record<string, unknown>> = [
-    {
-      type: "message_start",
-      message: {
-        id: "msg_test",
-        type: "message",
-        role: "assistant",
-        model: ASSISTANT_MODEL,
-        content: [],
-        stop_reason: null,
-        stop_sequence: null,
-        usage: { input_tokens: 1, output_tokens: 1 },
-      },
-    },
-    ...blocks.flatMap((block, index) => [
-      {
-        type: "content_block_start",
-        index,
-        content_block:
-          "text" in block
-            ? { type: "text", text: "" }
-            : { type: "tool_use", id: `toolu_${index}`, name: block.tool, input: {} },
-      },
-      {
-        type: "content_block_delta",
-        index,
-        delta:
-          "text" in block
-            ? { type: "text_delta", text: block.text }
-            : { type: "input_json_delta", partial_json: JSON.stringify(block.input) },
-      },
-      { type: "content_block_stop", index },
-    ]),
-    { type: "message_delta", delta: { stop_reason: stop, stop_sequence: null }, usage: { output_tokens: 1 } },
-    { type: "message_stop" },
-  ];
-  return new Response(events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join(""), {
-    headers: { "content-type": "text/event-stream" },
-  });
-}
-
-async function converse(replies: Reply[], options: { question?: string; zone?: string } = {}) {
+async function converse(replies: Reply[], options: { question?: string; zone?: string; apiKey?: string } = {}) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const requests: any[] = [];
-  const client = new Anthropic({
-    apiKey: "test",
-    maxRetries: 0,
-    fetch: async (_url, init) => {
-      requests.push(JSON.parse(String(init?.body)));
-      return toStream(replies[Math.min(requests.length, replies.length) - 1]);
-    },
-  });
   const events: AssistantEvent[] = [];
+  const connection = {
+    apiKey: "apiKey" in options ? options.apiKey : "test",
+    fetch: (async (_url: unknown, init: RequestInit) => {
+      requests.push(JSON.parse(String(init.body)));
+      const reply = replies[Math.min(requests.length, replies.length) - 1];
+      if ("status" in reply) return Response.json({ error: { message: "org_secret over quota" } }, { status: reply.status });
+      const message =
+        "text" in reply
+          ? { role: "assistant", content: reply.text }
+          : {
+              role: "assistant",
+              content: null,
+              tool_calls: [
+                {
+                  id: `call_${requests.length}`,
+                  type: "function",
+                  function: {
+                    name: reply.tool,
+                    arguments: typeof reply.input === "string" ? reply.input : JSON.stringify(reply.input),
+                  },
+                },
+              ],
+            };
+      return Response.json({ choices: [{ message }] });
+    }) as unknown as typeof fetch,
+  };
   for await (const event of answerQuestion({
-    client,
+    connection,
     context: context(),
     messages: [{ role: "user", content: options.question ?? "Where is it quiet?" }],
     selectedZone: options.zone,
   })) {
     events.push(event);
   }
-  return { requests, events };
+  const shown = events.map((e) => (e.type === "text" ? e.text : "")).join("");
+  const done = events.at(-1);
+  assert.ok(done?.type === "done");
+  return { requests, events, shown, done };
 }
+const toolResult = (request: { messages: Array<{ role: string; content: string }> }) => {
+  const last = request.messages.at(-1)!;
+  assert.equal(last.role, "tool");
+  return JSON.parse(last.content);
+};
 
-/** What the visitor ends up seeing. */
-const shown = (events: AssistantEvent[]) =>
-  events.reduce((text, e) => (e.type === "text" ? text + e.text : e.type === "reset" ? "" : text), "");
-
-test("a question runs the lookup, drops working notes and links only suggested places", async () => {
+test("a question runs the lookup and links only suggested places", async () => {
   const suggested = (await lookUpAlternatives(context(), "Baga Beach")).alternatives[0].name;
-  const answer = `Skip Baga Beach and try ${suggested}. Atlantis Beach is made up.`;
-  const { requests, events } = await converse(
+  const { requests, events, shown, done } = await converse(
     [
-      { blocks: [{ text: "Let me check." }, { tool: "get_calmer_alternatives", input: { place: "Baga Beach" } }], stop: "tool_use" },
-      { blocks: [{ text: answer }], stop: "end_turn" },
+      { tool: "get_calmer_alternatives", input: { place: "Baga Beach" } },
+      { text: `**Skip Baga Beach** and try ${suggested}. Atlantis Beach is made up.` },
     ],
     { zone: "north-coast-hub" }
   );
   assert.equal(requests.length, 2);
-  assert.equal(requests[0].model, "claude-opus-5-6");
-  assert.equal(requests[0].thread, undefined);
-  assert.match(JSON.stringify(requests[0].messages), /north-coast-hub/);
-  const result = JSON.stringify(requests[1].messages.at(-1));
-  assert.match(result, /tool_result/);
-  assert.match(result, /points below/);
-
+  assert.match(requests[0].messages.at(-1).content, /29 December 2026.*north-coast-hub/s);
+  assert.equal(toolResult(requests[1]).place.name, "Baga Beach");
   assert.ok(events.some((e) => e.type === "status" && e.text === "Finding calmer alternatives"));
-  assert.equal(shown(events), answer);
-  const done = events.at(-1);
-  assert.ok(done?.type === "done");
+  assert.equal(shown, `Skip Baga Beach and try ${suggested}. Atlantis Beach is made up.`);
   assert.deepEqual(done.places.map((p) => p.name), [suggested]);
   assert.match(done.places[0].href, /^\/explore\/places\/[0-9a-f-]{36}$/);
+  assert.equal(done.basis, "ai");
 });
 
-test("invalid tool input is reported back to the AI instead of being run", async () => {
-  const { requests, events } = await converse([
-    { blocks: [{ tool: "find_places", input: { category: "casino" } }], stop: "tool_use" },
-    { blocks: [{ text: "Nothing listed." }], stop: "end_turn" },
+test("a web search is a separate request that carries only the query", async () => {
+  const { requests, done } = await converse(
+    [
+      { tool: "search_web", input: { query: "Goa weather tomorrow" } },
+      { text: "Sunny, 31 degrees【2†L6-L10】, says example.com." },
+      { text: "Expect sun, according to example.com." },
+    ],
+    { question: "My name is Asha. Weather tomorrow?" }
+  );
+  assert.deepEqual(requests[1].tools, [{ type: "browser_search" }]);
+  assert.notEqual(requests[1].model, requests[0].model);
+  assert.doesNotMatch(JSON.stringify(requests[1]), /Asha/);
+  assert.equal(toolResult(requests[2]).web_result, "Sunny, 31 degrees, says example.com.");
+  assert.equal(done.basis, "ai_web");
+});
+
+test("a failed web search is reported to the model and not labelled as a web answer", async () => {
+  const { requests, done } = await converse([
+    { tool: "search_web", input: { query: "news" } },
+    { status: 429 },
+    { text: "I could not check the news." },
   ]);
-  assert.equal(requests[1].messages.at(-1).content[0].is_error, true);
-  assert.equal(shown(events), "Nothing listed.");
+  assert.ok(toolResult(requests[2]).error);
+  assert.doesNotMatch(JSON.stringify(requests[2]), /org_secret/);
+  assert.equal(done.basis, "ai");
 });
 
-test("a refusal hides partial text and still gives a helpful reply", async () => {
-  const { events } = await converse([{ blocks: [{ text: "Partial" }], stop: "refusal" }]);
-  assert.match(shown(events), /^I can't help with that one/);
-  assert.deepEqual(events.at(-1), { type: "done", places: [] });
+test("bad tool calls are reported back instead of being run", async () => {
+  for (const bad of [
+    { tool: "find_places", input: { category: "casino" } },
+    { tool: "find_places", input: "{broken" },
+    { tool: "constructor", input: {} },
+  ]) {
+    const { requests, shown } = await converse([bad, { text: "Nothing listed." }]);
+    assert.ok(toolResult(requests[1]).error);
+    assert.equal(shown, "Nothing listed.");
+  }
 });
 
-test("endless lookups stop with an error instead of running up cost", async () => {
-  const { requests, events } = await converse([{ blocks: [{ tool: "get_zones", input: {} }], stop: "tool_use" }]);
-  assert.equal(requests.length, 5);
-  assert.equal(events.at(-1)?.type, "error");
+test("without a key, quota or a usable reply, a labelled built-in answer is given", async () => {
+  const noKey = await converse([{ text: "unused" }], { apiKey: undefined });
+  assert.equal(noKey.requests.length, 0);
+  const noQuota = await converse([{ status: 429 }]);
+  assert.equal(noQuota.requests.length, 1);
+  const serverError = await converse([{ status: 503 }]);
+  assert.equal(serverError.requests.length, 2);
+  // Never answers, so the last turn is told to stop using tools.
+  const endless = await converse([{ tool: "get_zones", input: {} }]);
+  assert.equal(endless.requests.length, 4);
+  assert.equal(endless.requests[3].tool_choice, "none");
+  for (const { shown, done } of [noKey, noQuota, serverError, endless]) {
+    assert.equal(done.basis, "built_in");
+    assert.match(shown, /^Calmest areas right now:/);
+    assert.match(shown, /simulated/);
+    assert.doesNotMatch(shown, /org_secret/);
+  }
 });
 
-test("failures are explained without technical details", () => {
-  const secret = new Anthropic.AuthenticationError(401, undefined, "invalid x-api-key sk-123", new Headers());
-  assert.match(describeFailure(secret), /isn't connected yet/);
-  assert.match(describeFailure(new Anthropic.APIConnectionError({ message: "ECONNREFUSED" })), /internet connection/);
-  assert.match(describeFailure(new Error("select * from places")), /^The assistant couldn't answer that/);
+test("a single malformed tool call rejected by Groq is retried", async () => {
+  const { done } = await converse([{ status: 400 }, { text: "Hello." }]);
+  assert.equal(done.basis, "ai");
 });
 
+/* Built-in answers */
+
+test("built-in answers cover the common questions and admit the rest", async () => {
+  const ask = async (question: string, zone?: string) => (await answerFromRules(context(), question, zone)).text;
+  assert.match(await ask("Where should I go instead of Baga Beach?"), /^Calmer than Baga Beach right now:\n- /);
+  assert.match(await ask("Is Baga worth it this evening?"), /^North Coast Hub.*Listed best time for Baga Beach/s);
+  assert.match(await ask("Is this area busy right now?", "south-coast-calm"), /^South Coast Calm/);
+  assert.match(await ask("Which beaches are quiet?"), /^Beaches in the calmest areas/);
+  assert.match(await ask("bheed kam kahan hai?"), /^Calmest areas/);
+  assert.match(await ask("Which area is the busiest?"), /^Busiest right now/);
+  for (const other of ["What is the weather forecast for Goa tomorrow?", "Who won the match?", "What is the best phone?", "??"]) {
+    assert.equal(await ask(other, "south-coast-calm"), CANNOT_ANSWER);
+  }
+});
+
+test("Markdown and citation marks are removed from answers", () => {
+  assert.equal(toPlainText("## Hi\n* **One**\n- Two【1†L2】"), "Hi\n- One\n- Two");
+});
+
+test("the zone lookup stays small enough for the free plan", async () => {
+  assert.ok(JSON.stringify(await lookUpZones(context())).length < 6000);
+});
 test("place links follow the order in the answer", () => {
   const seen = new Map([
     ["1", "Colva Beach"],

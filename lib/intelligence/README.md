@@ -52,13 +52,14 @@ The endpoints marked "new" are not in `docs/API_CONTRACTS.md` yet.
 
 ## Visitor assistant
 
-The "Ask about Goa" button on `/intelligence` opens a chat answered by Claude Opus 5.6 (`assistant/`). Claude can only call three read-only lookups: zones, places and calmer alternatives. They always use the public view, so staff data never reaches the chat.
+The "Ask anything" button on `/intelligence` opens a chat (`assistant/`) that runs on Groq's free plan with `openai/gpt-oss-120b`. The model can call three read-only lookups (zones, places, calmer alternatives) and a web search, which runs as a separate request to `openai/gpt-oss-20b`. Lookups always use the public view, so staff data never reaches the chat.
 
-- **Setup:** `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart`. A key goes in `.env.local`, never in git. Without either, the panel says it isn't connected and the rest of the app is unaffected.
+- **Setup:** create a key at https://console.groq.com and put `GROQ_API_KEY=...` in `.env.local`, never in git. Restart the app afterwards.
+- **Without the AI** (no key, no quota or no internet), `built-in-answers.ts` answers common crowd questions by fixed rules, and the panel labels them.
 - **Endpoint:** `POST /api/intelligence/chat` (public, JSON) with `{ messages, zone? }`. It answers with one `AssistantEvent` per line. Errors before the answer starts use the standard envelope.
-- **Limits:** 500 characters a question, 15 questions per visitor in 10 minutes and 200 an hour overall. Counts are in memory, so they reset on restart.
-- **Privacy:** questions, recent chat and the lookup results go to Anthropic, which keeps them for 30 days for this model. The app stores no chats.
-- **Refused questions:** Anthropic can retry them on another Claude model (`fallbacks: "default"`).
+- **Limits:** 500 characters a question, 15 questions per visitor in 10 minutes and 200 an hour overall, counted in memory. Groq's own limits are lower; see https://console.groq.com/docs/rate-limits.
+- **Privacy:** questions, recent chat and lookup results go to Groq. The app stores no chats.
+- **Web answers** are current, but the crowd readings stay simulated.
 
 ## Everyday wording
 
