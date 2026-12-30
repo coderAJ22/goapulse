@@ -14,6 +14,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
+import { GoaPulseLogo } from "./goa-pulse-logo";
 import { SignOut } from "@/components/command/sign-out";
 
 const links = [
@@ -23,18 +24,6 @@ const links = [
   ["/command", "Command", ShieldCheck],
   ["/field", "Field", HardHat],
 ] as const;
-
-function DestinationMark() {
-  return (
-    <svg viewBox="0 0 52 66" aria-hidden="true" width="42" height="54" fill="currentColor">
-      <path
-        fillRule="evenodd"
-        d="M3 34a24.5 24.5 0 1 1 46-1c-7.6 9.2-16.1 5.7-24 2.4C17.2 32.1 10.8 30.3 3 34Zm23-22a11 11 0 1 0 0 22 11 11 0 1 0 0-22Z"
-      />
-      <path d="M4 38.5c8-4.8 15.1-1.7 22.1 1.3 9.4 4 16.2 4.6 22.4-1.2l-3 6.5c-6.9 5.4-15.6 1.6-22.3-1.3-6-2.6-11.2-4.6-16.5-.8L4 38.5Zm6 8.4c5-3.5 9.3-.8 14.9 1.6 6.2 2.6 10.6 3.6 14.7 2.5L26 65Z" />
-    </svg>
-  );
-}
 
 export function SiteHeader({
   name,
@@ -92,16 +81,11 @@ export function SiteHeader({
   return (
     <header className="ops-head" ref={root}>
       <div className="ops-head-row">
-        <Link href="/" title="Home" className="ops-logo">
-          <DestinationMark />
-          <span>
-            <b>
-              Place<span>Pulse</span>
-            </b>
-            <small>
-              Experience <i>•</i> Understand <i>•</i> Improve
-            </small>
-          </span>
+        <Link href="/" aria-label="GOA Pulse home" className="ops-logo">
+          <GoaPulseLogo />
+          <small aria-hidden="true">
+            Experience <i>•</i> Understand <i>•</i> Improve
+          </small>
         </Link>
         <nav aria-label="Primary modules" id="ops-links" data-open={popup === "nav"}>
           {links.map(([href, text, Icon]) => (

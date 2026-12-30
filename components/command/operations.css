@@ -76,29 +76,21 @@
   box-shadow: 0 4px 16px #234b9e11;
 }
 .ops-logo {
-  gap: 10px;
-  color: var(--primary);
-  min-width: max-content;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  width: clamp(157px, 11.7vw, 188px);
+  line-height: 1.15;
 }
-.ops-logo > svg {
-  width: clamp(32px, 2.5vw, 44px);
-  height: auto;
-}
-.ops-logo b {
-  font-size: clamp(24px, 1.89vw, 33px);
-  color: var(--ink);
-  letter-spacing: -0.051em;
-  line-height: 1.12;
+.goa-logo {
   display: block;
-  font-weight: 770;
-}
-.ops-logo b span {
-  color: var(--primary);
+  height: auto;
+  width: 100%;
 }
 .ops-logo small {
-  display: block;
   color: var(--ink);
-  font-size: clamp(10px, 0.68vw, 12px);
+  font-size: clamp(9px, 0.67vw, 11px);
+  white-space: nowrap;
   letter-spacing: -0.025em;
   font-weight: 565;
   margin-top: 1px;
@@ -1390,9 +1382,12 @@
   }
 }
 @media (max-width: 990px) {
+  .ops-logo {
+    width: 147px;
+  }
   .ops-head-row {
     max-width: max-content;
-    padding: 8px 14px;
+    padding: 2px 14px;
     border-radius: 16px;
     height: 58px;
   }
@@ -1609,18 +1604,6 @@
     background: none;
     box-shadow: none;
     border: none;
-  }
-  .ops-logo {
-    gap: 7px;
-  }
-  .ops-logo small {
-    font-size: 9px;
-  }
-  .ops-logo b {
-    font-size: 22px;
-  }
-  .ops-logo > svg {
-    width: 28px;
   }
   .ops-who,
   .ops-burger {
