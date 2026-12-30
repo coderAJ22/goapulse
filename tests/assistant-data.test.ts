@@ -47,6 +47,42 @@ const QUESTIONS: Array<[question: string, expected: RegExp]> = [
   ["Show me some beaches", /^Listed:\n- /],
   ["Any forts to see?", /^Listed:\n- .*Fort/],
   ["markets in Goa", /(^Listed:|doesn't list any)/],
+  ["good morning", /^Hello!/],
+  ["bye", /^Goodbye/],
+  ["ok", /^Anything else/],
+  ["Who are you?", /GOA Pulse assistant/],
+  ["What is this website?", /^GOA Pulse helps/],
+  ["Is this data real?", /^No\. The crowd readings are simulated/],
+  ["How do you know the crowd?", /^The crowd score/],
+  ["What is the crowd score?", /^The crowd score/],
+  ["What is the crowd score at Baga Beach?", /^North Coast Hub.* is at \d+ out of 100/],
+  ["Do I need an account?", /without an account/],
+  ["Can I save a place?", /My Trips/],
+  ["Plan a one day trip", /Trip Planner/],
+  ["What is the best time of year to visit Goa?", /^November to February/],
+  ["How is the weather?", /don't have a weather forecast/],
+  ["Will it rain today?", /don't have a weather forecast/],
+  ["Is it safe to swim?", /lifeguards/],
+  ["What should I wear to a church?", /shoulders and knees/],
+  ["Is alcohol allowed on beaches?", /don't have checked rules/],
+  ["How do I get to Goa?", /two airports/],
+  ["Where can I rent a scooter?", /valid licence/],
+  ["Where to stay?", /doesn't list places to stay/],
+  ["Where is the nearest ATM?", /doesn't list ATMs/],
+  ["I lost my wallet", /police station/],
+  ["Any wheelchair accessible places?", /accessibility information/],
+  ["Where to eat near Calangute?", /doesn't list restaurants/],
+  ["Nightlife in Goa", /doesn't list bars or clubs/],
+  ["Good places for kids", /^Tagged as good for families/],
+  ["Show me some hidden gems", /^Quieter picks/],
+  ["Romantic places", /doesn't mark places as romantic/],
+  ["What is famous in Goa?", /^Goa is best known/],
+  ["What can I do in 2 hours?", /fits in 2 hours/],
+  ["Aguada vs Chapora, which is quieter?", /(calmer area|as busy as each other|share one crowd reading)/],
+  ["Is Baga or Colva calmer?", /calmer area right now/],
+  ["Places near Baga Beach", /^Also in North Coast Hub/],
+  ["How crowded is it on weekends?", /can't forecast/],
+  ["How busy will Panaji be at 6 pm?", /can't forecast.*usually quietest/],
 ];
 
 test("visitor questions get the right kind of built-in answer", async () => {
@@ -59,7 +95,7 @@ test("visitor questions get the right kind of built-in answer", async () => {
 });
 
 test("general questions are left to the AI", async () => {
-  for (const question of ["Who won the match?", "What is the best phone?", "Write me a poem", "What is the weather forecast for Goa tomorrow?"]) {
+  for (const question of ["Who won the match?", "What is the best phone?", "Write me a poem"]) {
     assert.equal((await answerFromRules(context(), question, "south-coast-calm")).text, CANNOT_ANSWER, question);
   }
 });

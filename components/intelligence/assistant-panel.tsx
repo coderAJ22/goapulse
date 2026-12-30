@@ -22,7 +22,7 @@ interface Turn {
 const BASIS_LABELS: Record<AssistantBasis, string> = {
   ai: "AI answer",
   ai_web: "AI answer, using a web search",
-  built_in: "Built-in answer. The AI is unavailable right now.",
+  built_in: "Built-in answer",
 };
 
 const THINKING = "Thinking";
@@ -31,6 +31,9 @@ const FAILED = "The assistant can't be reached. Check the connection and try aga
 const STARTERS = [
   "Where is it quiet right now?",
   "Where should I go instead of Baga Beach?",
+  "Which places are good for families?",
+  "Show me some hidden gems",
+  "Is this data real?",
   "Take me to the map",
   "How do I report litter?",
 ];
@@ -74,7 +77,7 @@ async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<Ass
   }
 }
 
-export function AssistantPanel() {
+export function AssistantPanel({ usesAi }: { usesAi: boolean }) {
   const { zone, isDemo } = useAssistantPageContext();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -285,8 +288,10 @@ export function AssistantPanel() {
           )}
         </div>
         <p className="mt-2 text-xs leading-5 text-[var(--muted-foreground)]">
-          {isDemo ? "Crowd data is simulated for this demo. " : ""}AI answers can be wrong. Questions go to Groq, so leave out
-          personal details.
+          {isDemo ? "Crowd data is simulated for this demo. " : ""}
+          {usesAi
+            ? "AI answers can be wrong. Questions go to Groq, so leave out personal details."
+            : "Answers are pre-written or read from this site's data."}
         </p>
       </form>
     </section>

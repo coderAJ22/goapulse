@@ -202,7 +202,7 @@ test("built-in answers cover the common questions and admit the rest", async () 
   assert.match(await ask("Which beaches are quiet?"), /^Beaches in the calmest areas/);
   assert.match(await ask("bheed kam kahan hai?"), /^Calmest areas/);
   assert.match(await ask("Which area is the busiest?"), /^Busiest right now/);
-  for (const other of ["What is the weather forecast for Goa tomorrow?", "Who won the match?", "What is the best phone?", "??"]) {
+  for (const other of ["Who won the match?", "What is the best phone?", "??"]) {
     assert.equal(await ask(other, "south-coast-calm"), CANNOT_ANSWER);
   }
 });

@@ -30,7 +30,7 @@ export default function RootLayout({
     <html lang="en" className={inter.variable}>
       <body className="min-h-screen font-sans antialiased">
         {children}
-        <AssistantPanel />
+        <AssistantPanel usesAi={Boolean(process.env.GROQ_API_KEY?.trim())} />
       </body>
     </html>
   );
