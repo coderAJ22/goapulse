@@ -15,6 +15,7 @@ import {
   HardHat,
 } from "lucide-react";
 import { SiteHeader } from "@/components/shared/site-header";
+import { GoaPulseLogo } from "@/components/shared/goa-pulse-logo";
 import { CoastHero } from "@/components/shared/coast-hero";
 import { CoastFooter } from "@/components/shared/coast-footer";
 import { CoastSearch } from "@/components/shared/coast-search";
@@ -66,8 +67,7 @@ export default async function HomePage() {
         <CoastHero
           tag="Our first destination · Goa"
           variant="home"
-          title="Place"
-          accent="Pulse"
+          title={<GoaPulseLogo />}
           subtitle="Plan a trip around Goa’s beaches and heritage sites with local guidance on crowds, facilities and the best times to visit."
           aside={
             <aside className="pp-status">

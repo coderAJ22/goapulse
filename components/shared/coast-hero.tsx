@@ -13,8 +13,8 @@ export function CoastHero({
   variant = "short",
   aside,
 }: {
-  title: string;
-  accent: string;
+  title: ReactNode;
+  accent?: string;
   subtitle: string;
   tag?: string;
   image?: string;
@@ -34,8 +34,7 @@ export function CoastHero({
           </span>
           <h1>
             {title}
-            {variant === "home" ? "" : " "}
-            <em>{accent}</em>
+            {accent && <> <em>{accent}</em></>}
           </h1>
           {variant === "home" && (
             <p className="pp-motto">
