@@ -20,6 +20,7 @@ import {
   LOCAL_DEMO_WORKER_ID,
 } from "@/lib/demo/local-store";
 import { apiSuccess } from "@/lib/utils/api-response";
+import { parseJsonBody } from "@/lib/utils/validation";
 import type { Task } from "@/types/database";
 
 const filters = listFilters
@@ -32,7 +33,7 @@ const filters = listFilters
   .strict();
 
 export function GET(request: Request) {
-  if (isLocalDemoMode()) {
+  if (isLocalDemoMode(request)) {
     const params = Object.fromEntries(new URL(request.url).searchParams);
     const store = getLocalStore();
     const filtered = store.tasks.filter((t) => {
@@ -53,8 +54,10 @@ export function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (isLocalDemoMode()) {
-    const input = newTask.parse(await request.json());
+  if (isLocalDemoMode(request)) {
+    const parsedInput = await parseJsonBody(request, newTask);
+    if (!parsedInput.ok) return parsedInput.response;
+    const input = parsedInput.data;
     const store = getLocalStore();
     const now = new Date().toISOString();
     const task: Task = {

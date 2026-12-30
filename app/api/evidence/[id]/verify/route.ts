@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiError, apiSuccess } from "@/lib/utils/api-response";
+import { parseJsonBody } from "@/lib/utils/validation";
 import { getLocalStore, isLocalDemoMode } from "@/lib/demo/local-store";
 import {
   body,
@@ -19,12 +20,14 @@ const decision = z
   .strict();
 
 export async function PATCH(request: Request, context: Context) {
-  if (isLocalDemoMode()) {
+  if (isLocalDemoMode(request)) {
     const id = (await context.params).id;
     const store = getLocalStore();
     const item = store.taskEvidence.find((e) => e.id === id);
     if (!item) return apiError("NOT_FOUND", "Evidence not found.");
-    const input = decision.parse(await request.json());
+    const parsedDecision = await parseJsonBody(request, decision);
+    if (!parsedDecision.ok) return parsedDecision.response;
+    const input = parsedDecision.data;
     item.verified = input.verified;
     item.review_notes = input.review_notes ?? null;
     return apiSuccess(item, "Evidence reviewed (local demo)", {

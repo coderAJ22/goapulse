@@ -42,17 +42,33 @@ declare global {
   var __placepulseLocalDemoStore: LocalDemoStore | undefined;
 }
 
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/**
+ * Ensures local demo mode only accepts requests addressed to a loopback host.
+ */
+export function isLoopbackRequest(request: Request): boolean {
+  const rawHost = request.headers.get("host")?.trim().toLowerCase();
+  if (!rawHost) return false;
+  const host = rawHost.startsWith("[")
+    ? rawHost.slice(0, rawHost.indexOf("]") + 1)
+    : rawHost.split(":")[0];
+  return LOOPBACK_HOSTS.has(host);
+}
+
 /**
  * In development, local demo mode activates when Supabase environment variables
  * are not configured. Adding `.env.local` later switches the entire platform
  * back to real Supabase Postgres, Auth, and Storage with zero code removal.
  */
-export function isLocalDemoMode(): boolean {
-  return (
+export function isLocalDemoMode(request?: Request): boolean {
+  const enabled =
     !isSupabaseServerConfigured() &&
     process.env.DISABLE_LOCAL_DEMO !== "true" &&
-    (process.env.NODE_ENV !== "production" || process.env.PLACEPULSE_LOCAL_DEMO === "true")
-  );
+    process.env.NODE_ENV !== "production";
+
+  if (!enabled) return false;
+  return request ? isLoopbackRequest(request) : true;
 }
 
 function getRows<T>(tables: ReturnType<typeof parseSeed>, name: string): T[] {

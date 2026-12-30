@@ -10,8 +10,8 @@ import {
 } from "@/lib/supabase/server";
 import type { Incident, IncidentUpdate } from "@/types/database";
 
-export async function GET() {
-  if (isLocalDemoMode()) {
+export async function GET(request: Request) {
+  if (isLocalDemoMode(request)) {
     const store = getLocalStore();
     const mine = store.incidents
       .filter((i) => i.reporter_id === LOCAL_DEMO_TOURIST_ID || i.is_demo)

@@ -11,8 +11,8 @@ import {
 } from "@/lib/supabase/server";
 import type { SavedItinerary } from "@/types/database";
 
-export async function GET() {
-  if (isLocalDemoMode()) {
+export async function GET(request: Request) {
+  if (isLocalDemoMode(request)) {
     const store = getLocalStore();
     return apiSuccess(store.itineraries, "Local demo itineraries loaded", {
       meta: { total: store.itineraries.length, source: "demo", confidence: "low" },
@@ -73,7 +73,7 @@ export async function POST(request: Request) {
     });
   }
 
-  if (isLocalDemoMode()) {
+  if (isLocalDemoMode(request)) {
     const store = getLocalStore();
     const now = new Date().toISOString();
     const itinerary: SavedItinerary = {

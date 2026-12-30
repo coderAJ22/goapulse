@@ -4,7 +4,8 @@ import { SiteHeader } from "@/components/shared/site-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/shared/ui/card";
 import { LoginForm } from "@/components/shared/login-form";
 import { isSupabaseServerConfigured } from "@/lib/supabase/server";
-import { safeRedirectPath } from "@/lib/utils/validation";
+import { isLocalDemoMode } from "@/lib/demo/local-store";
+import { safeRedirectPath } from "@/lib/utils/validation-schemas";
 
 export const metadata: Metadata = {
   title: "Sign in",
@@ -25,6 +26,7 @@ const ERROR_MESSAGES: Record<string, string> = {
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const params = await searchParams;
   const supabaseConfigured = isSupabaseServerConfigured();
+  const localDemoMode = isLocalDemoMode();
   const nextPath = safeRedirectPath(params.next, "/explore");
   const initialError = params.error ? (ERROR_MESSAGES[params.error] ?? null) : null;
 
@@ -44,17 +46,16 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         <Card>
           <CardHeader className="space-y-1">
             <CardTitle className="text-xl font-semibold tracking-tight">
-              {supabaseConfigured ? "Sign in to PlacePulse" : "Explore the demo"}
+              Sign in to PlacePulse
             </CardTitle>
             <p className="text-sm text-[var(--muted-foreground)]">
-              {supabaseConfigured
-                ? "Access your saved itineraries, reports and staff tools."
-                : "You can try the Goa experience with sample data."}
+              Access your saved itineraries, reports and staff tools.
             </p>
           </CardHeader>
           <CardContent>
             <LoginForm
               supabaseConfigured={supabaseConfigured}
+              localDemoMode={localDemoMode}
               nextPath={nextPath}
               initialError={initialError}
             />

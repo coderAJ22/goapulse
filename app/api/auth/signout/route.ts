@@ -3,8 +3,17 @@ import {
   createServerSupabaseClient,
   isSupabaseServerConfigured,
 } from "@/lib/supabase/server";
+import { isLocalDemoMode } from "@/lib/demo/local-store";
+import { clearLocalSession, LOCAL_SESSION_COOKIE } from "@/lib/demo/local-auth";
 
-export async function POST() {
+export async function POST(request: Request) {
+  if (isLocalDemoMode(request)) {
+    await clearLocalSession();
+    const response = apiSuccess({ signedOut: true }, "Signed out");
+    response.cookies.delete(LOCAL_SESSION_COOKIE);
+    return response;
+  }
+
   if (!isSupabaseServerConfigured()) {
     return apiError(
       "SERVICE_UNAVAILABLE",

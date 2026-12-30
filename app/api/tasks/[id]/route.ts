@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiError, apiSuccess } from "@/lib/utils/api-response";
+import { parseJsonBody } from "@/lib/utils/validation";
 import {
   getLocalStore,
   isLocalDemoMode,
@@ -23,8 +24,8 @@ import {
 } from "@/app/api/tasks/_lib/workflow";
 import type { Task, TaskEvidence } from "@/types/database";
 
-export async function GET(_: Request, context: Context) {
-  if (isLocalDemoMode()) {
+export async function GET(request: Request, context: Context) {
+  if (isLocalDemoMode(request)) {
     const id = (await context.params).id;
     const store = getLocalStore();
     const task = store.tasks.find((t) => t.id === id);
@@ -65,12 +66,14 @@ export async function GET(_: Request, context: Context) {
 
 const transition = z.object({ status: z.enum(taskStatuses) }).strict();
 export async function PATCH(request: Request, context: Context) {
-  if (isLocalDemoMode()) {
+  if (isLocalDemoMode(request)) {
     const id = (await context.params).id;
     const store = getLocalStore();
     const task = store.tasks.find((t) => t.id === id);
     if (!task) return apiError("NOT_FOUND", "Task not found.");
-    const { status } = transition.parse(await request.json());
+    const parsedStatus = await parseJsonBody(request, transition);
+    if (!parsedStatus.ok) return parsedStatus.response;
+    const { status } = parsedStatus.data;
     const now = new Date().toISOString();
     task.status = status;
     task.updated_at = now;

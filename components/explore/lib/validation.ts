@@ -28,7 +28,13 @@ export const createReportSchema = z.object({
   category: incidentCategorySchema,
   lat: z.number().min(-90).max(90).nullable().optional(),
   lng: z.number().min(-180).max(180).nullable().optional(),
-  photo_url: z.string().url("Provide a valid photo URL.").max(500).nullable().optional(),
+  photo_url: z
+    .string()
+    .url("Provide a valid photo URL.")
+    .max(500)
+    .refine((value) => /^https?:\/\//i.test(value), "Photo URL must use http or https.")
+    .nullable()
+    .optional(),
 });
 
 export type CreateReportInput = z.infer<typeof createReportSchema>;

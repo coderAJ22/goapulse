@@ -26,7 +26,7 @@ export async function POST(request: Request) {
     });
   }
 
-  if (isLocalDemoMode()) {
+  if (isLocalDemoMode(request)) {
     const store = getLocalStore();
     const now = new Date().toISOString();
     const id = crypto.randomUUID();

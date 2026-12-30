@@ -13,7 +13,7 @@ const filters = listFilters
   .strict();
 
 export function GET(request: Request) {
-  if (isLocalDemoMode()) {
+  if (isLocalDemoMode(request)) {
     const params = Object.fromEntries(new URL(request.url).searchParams);
     const store = getLocalStore();
     const filtered = store.incidents.filter((inc) => {

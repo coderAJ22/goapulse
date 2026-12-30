@@ -1,4 +1,5 @@
 import { apiError, apiSuccess } from "@/lib/utils/api-response";
+import { parseJsonBody } from "@/lib/utils/validation";
 import {
   getLocalStore,
   isLocalDemoMode,
@@ -7,8 +8,8 @@ import {
 import { handle, body, read, uuid, managers, type Context } from "@/app/api/tasks/_lib/http";
 import { change, getIncident, updateIncident } from "@/app/api/incidents/incident";
 
-export async function GET(_: Request, context: Context) {
-  if (isLocalDemoMode()) {
+export async function GET(request: Request, context: Context) {
+  if (isLocalDemoMode(request)) {
     const id = (await context.params).id;
     const store = getLocalStore();
     const incident = store.incidents.find((i) => i.id === id);
@@ -34,12 +35,14 @@ export async function GET(_: Request, context: Context) {
 }
 
 export async function PATCH(request: Request, context: Context) {
-  if (isLocalDemoMode()) {
+  if (isLocalDemoMode(request)) {
     const id = (await context.params).id;
     const store = getLocalStore();
     const incident = store.incidents.find((i) => i.id === id);
     if (!incident) return apiError("NOT_FOUND", "Incident not found.");
-    const patch = change.parse(await request.json());
+    const parsedPatch = await parseJsonBody(request, change);
+    if (!parsedPatch.ok) return parsedPatch.response;
+    const patch = parsedPatch.data;
     const previous = incident.status;
     const now = new Date().toISOString();
     if (patch.status) {

@@ -99,5 +99,20 @@ describe("platform validation utilities", () => {
     assert.equal(slugSchema.safeParse("Bad Slug!").success, false);
     assert.equal(slugSchema.safeParse("").success, false);
   });
+
+  it("rejects non-http(s) avatar URL schemes", () => {
+    assert.equal(
+      profileUpdateSchema.safeParse({ avatar_url: "https://example.com/a.jpg" }).success,
+      true
+    );
+    assert.equal(
+      profileUpdateSchema.safeParse({ avatar_url: "javascript:alert(1)" }).success,
+      false
+    );
+    assert.equal(
+      profileUpdateSchema.safeParse({ avatar_url: "data:image/svg+xml,<svg/>" }).success,
+      false
+    );
+  });
 });
 

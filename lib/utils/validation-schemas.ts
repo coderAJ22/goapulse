@@ -21,7 +21,14 @@ export const profileUpdateSchema = z
   .object({
     full_name: z.string().trim().min(1).max(120).optional(),
     phone: z.string().trim().min(5).max(30).nullable().optional(),
-    avatar_url: z.string().trim().url().max(500).nullable().optional(),
+    avatar_url: z
+      .string()
+      .trim()
+      .url()
+      .max(500)
+      .refine((value) => /^https?:\/\//i.test(value), "Avatar URL must use http or https.")
+      .nullable()
+      .optional(),
   })
   .strict();
 
