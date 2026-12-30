@@ -219,6 +219,27 @@ export interface InterventionOutcome {
   caveat: string;
 }
 
+/* Visitor assistant */
+
+export interface AssistantMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface AssistantPlaceLink {
+  name: string;
+  href: string;
+}
+
+/** One line of the /api/intelligence/chat stream. */
+export type AssistantEvent =
+  | { type: "status"; text: string }
+  | { type: "text"; text: string }
+  /** Drop the text received so far. */
+  | { type: "reset" }
+  | { type: "done"; places: AssistantPlaceLink[] }
+  | { type: "error"; message: string };
+
 /* Short-term outlook and visitor redirect simulator */
 
 export interface OutlookCrossing {

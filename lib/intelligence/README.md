@@ -1,6 +1,6 @@
 # PlacePulse Intelligence
 
-Turns zone, incident and facility data into an explainable pressure score, calmer alternatives, incident suggestions and before/after comparisons. Everything is rule-based; no AI model is called.
+Turns zone, incident and facility data into an explainable pressure score, calmer alternatives, incident suggestions and before/after comparisons. All of that is rule-based. Only the optional visitor assistant calls an AI model, and it reads scores without changing them.
 
 > The weights and thresholds are prototype assumptions, not calibrated values. The Goa data is simulated and marked `is_demo: true`.
 
@@ -49,6 +49,16 @@ The endpoints marked "new" are not in `docs/API_CONTRACTS.md` yet.
 - Set `tasks.recommendation_id` only when `is_persisted` is `true`. Other recommendation ids are not database ids.
 - Setting a stored recommendation to `accepted` or `dismissed` hides the matching suggestion.
 - Show the `caveat` with every intervention outcome.
+
+## Visitor assistant
+
+The "Ask about Goa" button on `/intelligence` opens a chat answered by Claude Opus 5.6 (`assistant/`). Claude can only call three read-only lookups: zones, places and calmer alternatives. They always use the public view, so staff data never reaches the chat.
+
+- **Setup:** `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart`. A key goes in `.env.local`, never in git. Without either, the panel says it isn't connected and the rest of the app is unaffected.
+- **Endpoint:** `POST /api/intelligence/chat` (public, JSON) with `{ messages, zone? }`. It answers with one `AssistantEvent` per line. Errors before the answer starts use the standard envelope.
+- **Limits:** 500 characters a question, 15 questions per visitor in 10 minutes and 200 an hour overall. Counts are in memory, so they reset on restart.
+- **Privacy:** questions, recent chat and the lookup results go to Anthropic, which keeps them for 30 days for this model. The app stores no chats.
+- **Refused questions:** Anthropic can retry them on another Claude model (`fallbacks: "default"`).
 
 ## Everyday wording
 
