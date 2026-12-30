@@ -52,10 +52,10 @@ The endpoints marked "new" are not in `docs/API_CONTRACTS.md` yet.
 
 ## Visitor assistant
 
-The "Ask anything" button on `/intelligence` opens a chat (`assistant/`) that runs on Groq's free plan with `openai/gpt-oss-120b`. The model can call three read-only lookups (zones, places, calmer alternatives) and a web search, which runs as a separate request to `openai/gpt-oss-20b`. Lookups always use the public view, so staff data never reaches the chat.
+The "Ask anything" button on `/intelligence` opens a chat (`assistant/`) that runs on Groq's free plan with `openai/gpt-oss-120b`. The model is not trained on our data: it reads the current database through read-only lookups (zones, places, place details, facilities, usual busy hours, distances, calmer alternatives) and can use a web search, which runs as a separate request to `openai/gpt-oss-20b`. Lookups always use the public view, so staff data never reaches the chat.
 
 - **Setup:** create a key at https://console.groq.com and put `GROQ_API_KEY=...` in `.env.local`, never in git. Restart the app afterwards.
-- **Without the AI** (no key, no quota or no internet), `built-in-answers.ts` answers common crowd questions by fixed rules, and the panel labels them.
+- **Without the AI** (no key, no quota or no internet), `built-in-answers.ts` answers common crowd, place, facility and distance questions by fixed rules, and the panel labels them.
 - **Endpoint:** `POST /api/intelligence/chat` (public, JSON) with `{ messages, zone? }`. It answers with one `AssistantEvent` per line. Errors before the answer starts use the standard envelope.
 - **Limits:** 500 characters a question, 15 questions per visitor in 10 minutes and 200 an hour overall, counted in memory. Groq's own limits are lower; see https://console.groq.com/docs/rate-limits.
 - **Privacy:** questions, recent chat and lookup results go to Groq. The app stores no chats.

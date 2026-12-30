@@ -89,7 +89,7 @@ export async function lookUpPlaces(
 }
 
 /** An exact name wins, then a single partial match. Otherwise every partial match is returned. */
-function matchPlace(places: Place[], name: string): Place | Place[] {
+export function matchPlace(places: Place[], name: string): Place | Place[] {
   const wanted = normalize(name);
   if (!wanted) return [];
   const exact = places.find((p) => normalize(p.name) === wanted || normalize(p.slug) === wanted);
@@ -97,6 +97,24 @@ function matchPlace(places: Place[], name: string): Place | Place[] {
   const partial = places.filter((p) => normalize(p.name).includes(wanted) || wanted.includes(normalize(p.name)));
   return partial.length === 1 ? partial[0] : partial;
 }
+
+/** Words too common to identify one place or zone. */
+const GENERIC = new Set(
+  "beach fort church market temple north south coast coastal hub calm goa the of and old new river hills hill island museum falls waterfall wildlife sanctuary".split(" ")
+);
+
+/** True when the text has the full name, or every distinctive word of it. Both are compared normalized. */
+export function mentions(text: string, name: string): boolean {
+  const padded = ` ${text} `;
+  const wanted = normalize(name);
+  if (wanted && padded.includes(` ${wanted} `)) return true;
+  const distinctive = wanted.split(" ").filter((word) => word.length > 2 && !GENERIC.has(word));
+  return distinctive.length > 0 && distinctive.every((word) => padded.includes(` ${word} `));
+}
+
+/** Zone names look like "North Coast Hub (Calangute–Baga)", and either locality identifies the zone. */
+export const mentionsZone = (text: string, zone: { name: string }) =>
+  zone.name.split(/[()–&,/]/).some((part) => normalize(part) && mentions(text, part));
 
 export async function lookUpAlternatives(context: LookupContext, name: string) {
   const { places } = await loadPlaces(context);

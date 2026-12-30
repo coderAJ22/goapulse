@@ -1,6 +1,13 @@
 import { z } from "zod";
 import type { AssistantEvent, AssistantMessage, AssistantPlaceLink } from "@/types/intelligence";
 import { answerFromRules } from "./built-in-answers.ts";
+import {
+  FACILITY_TYPES,
+  lookUpDistance,
+  lookUpFacilities,
+  lookUpPlaceDetails,
+  lookUpTypicalDay,
+} from "./data-lookups.ts";
 import { AiUnavailableError, askGroq, type GroqConnection, type GroqMessage, type ToolCall } from "./groq.ts";
 import { lookUpAlternatives, lookUpPlaces, lookUpZones, type LookupContext } from "./lookups.ts";
 
@@ -13,7 +20,7 @@ const MAX_TURNS = 4;
 const SYSTEM_PROMPT = `You are the assistant on the GOA Pulse website. You mainly help visitors decide where and when to go in Goa so they avoid crowds, and you also answer general questions on any topic.
 
 Choosing a source:
-- How busy an area is, places listed on this site, or where to go instead: use get_zones, find_places or get_calmer_alternatives. Look crowds up again for every new question about current conditions. Never estimate or calculate a crowd score yourself.
+- Anything about Goa's areas and places (crowds, what a place is like, where to go instead, usual busy hours, facilities, distances): use the site lookups first. Look crowds up again for every new question about current conditions. Never estimate or calculate a crowd score yourself.
 - Anything that changes or that you may not know, such as weather, news, events, prices, opening hours, transport or sports results: use search_web. Never include personal details in a search.
 - Settled general knowledge: answer directly.
 If a lookup fails, say you could not check. Never fill the gap with a guess.
@@ -44,6 +51,10 @@ const ARGUMENTS = {
   }),
   get_calmer_alternatives: z.object({ place: z.string().min(1).max(100) }),
   search_web: z.object({ query: z.string().min(1).max(200) }),
+  get_place_details: z.object({ place: z.string().min(1).max(100) }),
+  find_facilities: z.object({ type: z.enum(FACILITY_TYPES).nullish(), near: z.string().max(100).nullish() }),
+  get_typical_day: z.object({ area: z.string().min(1).max(100) }),
+  get_distance: z.object({ from: z.string().min(1).max(100), to: z.string().min(1).max(100) }),
 };
 type ToolName = keyof typeof ARGUMENTS;
 
@@ -80,6 +91,28 @@ const TOOLS = [
     { query: { type: "string", description: "A specific search query, with the place and date when they matter" } },
     ["query"]
   ),
+  describeTool(
+    "get_place_details",
+    "One place on this site: description, address, visit length, best time, facilities and the crowd in its area.",
+    { place: { type: "string" } },
+    ["place"]
+  ),
+  describeTool("find_facilities", "Toilets, parking, medical, lifeguards, water, bins and transit stops, with whether they work.", {
+    type: { type: "string", enum: FACILITY_TYPES },
+    near: { type: "string", description: "A place or area name" },
+  }),
+  describeTool(
+    "get_typical_day",
+    "The hours an area has usually been quietest and busiest over the past week. Use it for 'when should I go'.",
+    { area: { type: "string", description: "A place or area name" } },
+    ["area"]
+  ),
+  describeTool(
+    "get_distance",
+    "Rough distance and drive time between two places on this site.",
+    { from: { type: "string" }, to: { type: "string" } },
+    ["from", "to"]
+  ),
 ];
 
 const TOOL_STATUS: Record<ToolName, string> = {
@@ -87,6 +120,10 @@ const TOOL_STATUS: Record<ToolName, string> = {
   find_places: "Looking through places",
   get_calmer_alternatives: "Finding calmer alternatives",
   search_web: "Searching the web",
+  get_place_details: "Reading about that place",
+  find_facilities: "Looking for facilities",
+  get_typical_day: "Checking the past week",
+  get_distance: "Working out the distance",
 };
 
 const isToolName = (name: string): name is ToolName => Object.hasOwn(ARGUMENTS, name);
@@ -116,6 +153,19 @@ async function runTool(call: ToolCall, context: LookupContext, connection: GroqC
         // The visitor is being steered away from the named place, so link it only when nothing else is suggested.
         remember(result.alternatives.length > 0 ? result.alternatives : result.place ? [result.place] : []);
         return JSON.stringify(result);
+      }
+      case "get_place_details": {
+        const result = await lookUpPlaceDetails(context, ARGUMENTS.get_place_details.parse(input).place);
+        if (result.place) remember([result.place]);
+        return JSON.stringify(result);
+      }
+      case "find_facilities":
+        return JSON.stringify(await lookUpFacilities(context, ARGUMENTS.find_facilities.parse(input)));
+      case "get_typical_day":
+        return JSON.stringify(await lookUpTypicalDay(context, ARGUMENTS.get_typical_day.parse(input).area));
+      case "get_distance": {
+        const { from, to } = ARGUMENTS.get_distance.parse(input);
+        return JSON.stringify(await lookUpDistance(context, from, to));
       }
       case "search_web": {
         const { query } = ARGUMENTS.search_web.parse(input);
