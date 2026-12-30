@@ -14,6 +14,7 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   // The local database ships WebAssembly files that must not be bundled.
   serverExternalPackages: ["@electric-sql/pglite"],
+  devIndicators: false,
   images: {
     unoptimized: true,
   },

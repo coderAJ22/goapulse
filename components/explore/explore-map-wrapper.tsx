@@ -89,7 +89,7 @@ export function ExploreMapWrapper({
                 className={cn(
                   "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
                   active
-                    ? "border-[var(--primary)] bg-[#f0fdfa] text-[#115e59]"
+                    ? "border-[var(--primary)] bg-[#eaf3ff] text-[#034bb8]"
                     : "border-[var(--border)] bg-[var(--surface)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
                 )}
               >
@@ -131,7 +131,7 @@ export function ExploreMapWrapper({
               <span className="h-2.5 w-2.5 rounded-full bg-[#ea580c]" /> High (70–84)
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#0f766e]" /> ★ Calmer pick
+              <span className="h-2.5 w-2.5 rounded-full bg-[#055bd8]" /> ★ Calmer pick
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#1e40af] text-[9px] font-bold text-white">

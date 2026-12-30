@@ -24,11 +24,13 @@ async function upload(id: string, file: File) {
 }
 
 export function Assignment({
+  localDemo,
   id,
   zones,
   refresh,
   offline,
 }: {
+  localDemo: boolean;
   id: string;
   zones: Zone[];
   refresh: () => void;
@@ -83,7 +85,9 @@ export function Assignment({
         {t.is_demo && "Demo data"}
       </div>
       <h3 className="text-xl font-semibold">{t.title}</h3>
-      {t.due_at && <p className="font-medium text-muted-foreground">Due {formatTimestamp(t.due_at)}</p>}
+      {t.due_at && (
+        <p className="font-medium text-muted-foreground">Due {formatTimestamp(t.due_at)}</p>
+      )}
       <p className="whitespace-pre-wrap text-base leading-6">{t.instructions}</p>
       <TaskLocation detail={data} zones={zones} />
       {incident && (
@@ -137,25 +141,31 @@ export function Assignment({
               onChange={(e) => setNotes(e.target.value)}
             />
           </label>
-          <label className="block font-medium">
-            <span className="flex items-center gap-2">
-              <Camera size={17} />
-              Evidence photo
-            </span>
-            <input
-              className="my-2 block min-h-11 w-full rounded-md border bg-white file:mr-3 file:min-h-11 file:bg-surface-muted file:px-3"
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              onChange={(e) => setFile(e.target.files?.[0])}
-            />
-            <span className="text-xs font-normal text-muted-foreground">
-              JPEG, PNG or WebP up to 5 MB
-            </span>
-          </label>
+          {!localDemo && (
+            <label className="block font-medium">
+              <span className="flex items-center gap-2">
+                <Camera size={17} />
+                Evidence photo
+              </span>
+              <input
+                className="my-2 block min-h-11 w-full rounded-md border bg-white file:mr-3 file:min-h-11 file:bg-surface-muted file:px-3"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={(e) => setFile(e.target.files?.[0])}
+              />
+              <span className="text-xs font-normal text-muted-foreground">
+                JPEG, PNG or WebP up to 5 MB
+              </span>
+            </label>
+          )}
           {staged ? (
             <p>Evidence saved. Submit it for review or add more details.</p>
           ) : (
-            <p>Add notes or a photo to complete the task.</p>
+            <p>
+              {localDemo
+                ? "Add notes to complete the demo task. Photo uploads require a connected workspace."
+                : "Add notes or a photo to complete the task."}
+            </p>
           )}
           <Button
             size="lg"

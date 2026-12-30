@@ -84,10 +84,7 @@ export function LoginForm({ nextPath }: LoginFormProps) {
 
       {mode === "signup" && (
         <div className="space-y-1.5">
-          <label
-            htmlFor="full-name"
-            className="block text-sm font-medium text-[var(--foreground)]"
-          >
+          <label htmlFor="full-name" className="block text-sm font-medium text-[var(--foreground)]">
             Full name
           </label>
           <input
@@ -104,10 +101,7 @@ export function LoginForm({ nextPath }: LoginFormProps) {
       )}
 
       <div className="space-y-1.5">
-        <label
-          htmlFor="email"
-          className="block text-sm font-medium text-[var(--foreground)]"
-        >
+        <label htmlFor="email" className="block text-sm font-medium text-[var(--foreground)]">
           Email address
         </label>
         <input
@@ -124,10 +118,7 @@ export function LoginForm({ nextPath }: LoginFormProps) {
       </div>
 
       <div className="space-y-1.5">
-        <label
-          htmlFor="password"
-          className="block text-sm font-medium text-[var(--foreground)]"
-        >
+        <label htmlFor="password" className="block text-sm font-medium text-[var(--foreground)]">
           Password
         </label>
         <input
@@ -146,8 +137,8 @@ export function LoginForm({ nextPath }: LoginFormProps) {
 
       {mode === "signup" && (
         <p className="text-xs leading-5 text-[var(--muted-foreground)]">
-          New accounts start with the <strong>tourist</strong> role. Authority
-          and field-worker roles are assigned only by platform administrators.
+          New accounts start with the <strong>tourist</strong> role. Authority and field-worker
+          roles are assigned only by platform administrators.
         </p>
       )}
 
@@ -172,4 +163,3 @@ export function LoginForm({ nextPath }: LoginFormProps) {
     </form>
   );
 }
-

@@ -71,13 +71,13 @@ export function IntelligenceDashboard({ entries, destinationName, isDemo, timeZo
   return (
     <div className="space-y-6">
       {isDemo ? (
-        <p className="rounded-lg border border-[#fde68a] bg-[#fffbeb] px-4 py-3 text-sm text-[#92400e]">
-          These readings and comparisons are simulated for the demo. They are not live visitor counts.
+        <p className="pp-source">
+          Demo data · These readings and comparisons are simulated. They are not live visitor counts.
         </p>
       ) : null}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <section aria-labelledby="zones-heading" className="space-y-3">
+        <section aria-labelledby="zones-heading" className="pp-zone-list pp-panel space-y-3">
           <h2 id="zones-heading" className="text-lg font-semibold">
             Busiest to calmest
           </h2>
@@ -110,6 +110,7 @@ export function IntelligenceDashboard({ entries, destinationName, isDemo, timeZo
                         {words.comparison.across_zones}
                       </span>
                     ) : null}
+                    <span className="pp-meter" data-pressure={entry.zone.level}><i style={{width:(entry.zone.score??0)+"%"}}/></span>
                   </button>
                 </li>
               );

@@ -93,23 +93,23 @@ export function OutlookChart({ history, outlook, timeZone, loadedAt }: OutlookCh
                 );
               }}
             />
-            <Area dataKey="range" type="linear" stroke="none" fill="#0f766e" fillOpacity={0.12} activeDot={false} isAnimationActive={false} />
-            <Line dataKey="score" type="linear" stroke="#0f766e" strokeWidth={2} dot={{ r: 4, fill: "#0f766e", stroke: "#ffffff", strokeWidth: 2 }} isAnimationActive={false} />
-            <Line dataKey="estimate" type="linear" stroke="#0f766e" strokeWidth={2} strokeDasharray="5 5" dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />
+            <Area dataKey="range" type="linear" stroke="none" fill="#075dd6" fillOpacity={0.12} activeDot={false} isAnimationActive={false} />
+            <Line dataKey="score" type="linear" stroke="#075dd6" strokeWidth={2} dot={{ r: 4, fill: "#075dd6", stroke: "#ffffff", strokeWidth: 2 }} isAnimationActive={false} />
+            <Line dataKey="estimate" type="linear" stroke="#075dd6" strokeWidth={2} strokeDasharray="5 5" dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>
       <figcaption className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-[var(--muted-foreground)]">
         <span className="inline-flex items-center gap-2">
-          <span aria-hidden className="w-5 border-t-2" style={{ borderColor: "#0f766e" }} /> Readings
+          <span aria-hidden className="w-5 border-t-2" style={{ borderColor: "#075dd6" }} /> Readings
         </span>
         {outlook.range ? (
           <>
             <span className="inline-flex items-center gap-2">
-              <span aria-hidden className="w-5 border-t-2 border-dashed" style={{ borderColor: "#0f766e" }} /> Estimate
+              <span aria-hidden className="w-5 border-t-2 border-dashed" style={{ borderColor: "#075dd6" }} /> Estimate
             </span>
             <span className="inline-flex items-center gap-2">
-              <span aria-hidden className="h-3 w-5 bg-[#0f766e]/15" /> Range if recent swings repeat ({outlook.range.low} to{" "}
+              <span aria-hidden className="h-3 w-5 bg-[#075dd6]/15" /> Range if recent swings repeat ({outlook.range.low} to{" "}
               {outlook.range.high})
             </span>
           </>

@@ -6,7 +6,7 @@ export function Card({
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div
+    <div data-pp-card=""
       className={cn(
         "rounded-lg border border-[var(--border)] bg-[var(--surface)] shadow-[0_1px_2px_rgba(15,23,42,0.04)]",
         className
@@ -29,7 +29,7 @@ export function CardTitle({
 }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h3
-      className={cn("text-sm font-semibold text-[var(--foreground)]", className)}
+      className={cn("text-base font-semibold text-[var(--foreground)]", className)}
       {...props}
     />
   );

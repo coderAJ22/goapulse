@@ -1,13 +1,12 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useState } from "react";
+import { SiteHeader } from "@/components/shared/site-header";
+import { CoastHero } from "@/components/shared/coast-hero";
+import { useCallback, useEffect, useState } from "react";
 import { ChevronRight, Clock3, MapPin, RefreshCw } from "lucide-react";
-import { BrandMark } from "@/components/shared/brand-mark";
 import { Button } from "@/components/shared/ui/button";
 import { Card } from "@/components/shared/ui/card";
 import { formatTimestamp } from "@/lib/utils/format";
-import { SignOut } from "@/components/command/access";
 import { allPages, api, useResource } from "@/components/command/client";
 import { zoneName } from "@/components/command/data";
 import { Drawer, Empty, Notice, State } from "@/components/command/ui";
@@ -23,12 +22,13 @@ async function queue() {
   return { tasks, zones };
 }
 const history = ["verified", "cancelled"];
-export function Field({ name }: { name: string }) {
+export function Field({ name, localDemo = false }: { name: string; localDemo?: boolean }) {
   const [version, setVersion] = useState(0);
   const [selected, select] = useState("");
   const [past, setPast] = useState(false);
   const [offline, setOffline] = useState(false);
-  const { data, error, loading } = useResource(queue, version);
+  const loadQueue = useCallback(() => queue(), []);
+  const { data, error, loading } = useResource(loadQueue, version);
   const refresh = () => setVersion((v) => v + 1);
   useEffect(() => {
     function update() {
@@ -53,18 +53,20 @@ export function Field({ name }: { name: string }) {
           (a.due_at ?? "z").localeCompare(b.due_at ?? "z"),
     );
   return (
-    <div className="mx-auto min-h-dvh max-w-xl text-sm tabular-nums">
-      <header className="flex items-center justify-between border-b bg-surface px-4 py-2">
-        <Link href="/" className="flex min-h-11 items-center gap-3">
-          <BrandMark />
-          <span className="border-l pl-3 font-medium">Field</span>
-        </Link>
-        <SignOut />
-      </header>
-      <main className="space-y-4 px-4 py-6">
+    <div className="coastal text-sm tabular-nums">
+      <SiteHeader name={name} localDemo={localDemo} />
+      <CoastHero
+        title="Field"
+        accent="assignments"
+        tag="Goa · Field operations"
+        image="benaulim-beach"
+        script="On the ground"
+        subtitle="Check your next stop, update progress and submit completion evidence."
+      />
+      <main className="pp-wrap pp-work pp-field">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <h1 className="text-2xl font-semibold tracking-tight">My assignments</h1>
+            <h2 className="text-2xl font-semibold tracking-tight">My assignments</h2>
             <p className="mt-1 truncate text-muted-foreground">{name}</p>
           </div>
           <Button
@@ -104,44 +106,52 @@ export function Field({ name }: { name: string }) {
         {data && !error && !tasks.length && (
           <Empty>{past ? "No closed tasks yet." : "No open assignments."}</Empty>
         )}
-        {data &&
-          tasks.map((t) => (
-            <Card key={t.id}>
-              <button
-                className="w-full space-y-3 rounded-lg p-4 text-left hover:bg-teal-50/40"
-                onClick={() => select(t.id)}
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <State value={t.status} />
-                  <State value={t.priority} />
-                  {t.is_demo && (
-                    <span className="ml-auto text-xs font-medium text-amber-800">Demo data</span>
-                  )}
-                </div>
-                <div className="flex items-center justify-between gap-3 text-base font-semibold [overflow-wrap:anywhere]">
-                  {t.title}
-                  <ChevronRight className="shrink-0 text-primary" size={20} />
-                </div>
-                <div className="space-y-2 text-muted-foreground">
-                  <p className="flex items-center gap-2">
-                    <MapPin size={16} />
-                    {zoneName(data.zones, t.zone_id)}
-                  </p>
-                  <p className="flex items-center gap-2">
-                    <Clock3 size={16} />
-                    {past
-                      ? "Updated " + formatTimestamp(t.updated_at)
-                      : t.due_at
-                        ? "Due " + formatTimestamp(t.due_at)
-                        : "No deadline"}
-                  </p>
-                </div>
-              </button>
-            </Card>
-          ))}
+        <div className="pp-assignments">
+          {data &&
+            tasks.map((t) => (
+              <Card key={t.id}>
+                <button
+                  className="w-full space-y-3 rounded-lg p-4 text-left hover:bg-blue-50/50"
+                  onClick={() => select(t.id)}
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <State value={t.status} />
+                    <State value={t.priority} />
+                    {t.is_demo && (
+                      <span className="ml-auto text-xs font-medium text-amber-800">Demo data</span>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between gap-3 text-base font-semibold [overflow-wrap:anywhere]">
+                    {t.title}
+                    <ChevronRight className="shrink-0 text-primary" size={20} />
+                  </div>
+                  <div className="space-y-2 text-muted-foreground">
+                    <p className="flex items-center gap-2">
+                      <MapPin size={16} />
+                      {zoneName(data.zones, t.zone_id)}
+                    </p>
+                    <p className="flex items-center gap-2">
+                      <Clock3 size={16} />
+                      {past
+                        ? "Updated " + formatTimestamp(t.updated_at)
+                        : t.due_at
+                          ? "Due " + formatTimestamp(t.due_at)
+                          : "No deadline"}
+                    </p>
+                  </div>
+                </button>
+              </Card>
+            ))}
+        </div>
         {selected && data && (
           <Drawer title="Assignment" close={() => select("")}>
-            <Assignment id={selected} zones={data.zones} refresh={refresh} offline={offline} />
+            <Assignment
+              localDemo={localDemo}
+              id={selected}
+              zones={data.zones}
+              refresh={refresh}
+              offline={offline}
+            />
           </Drawer>
         )}
       </main>

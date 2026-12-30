@@ -1,8 +1,16 @@
+import { CoastHero } from "@/components/shared/coast-hero";
+import { CoastFooter } from "@/components/shared/coast-footer";
 import type { Metadata } from "next";
 import { AutoRefresh } from "@/components/intelligence/auto-refresh";
 import { IntelligenceDashboard } from "@/components/intelligence/intelligence-dashboard";
 import { SiteHeader } from "@/components/shared/site-header";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/shared/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/shared/ui/card";
 import { IntelligenceError } from "@/lib/intelligence/repository";
 import { getOutlook } from "@/lib/intelligence/service";
 import { createServerDb } from "@/lib/db/server";
@@ -34,21 +42,22 @@ async function load(): Promise<LoadResult> {
 export default async function IntelligencePage() {
   const result = await load();
   return (
-    <div className="min-h-screen bg-[var(--background)]">
+    <div className="coastal">
       <SiteHeader />
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Visitor flow{result.ok ? ` in ${result.data.destination.name}` : ""}
-          </h1>
-          <p className="max-w-2xl text-sm leading-6 text-[var(--muted-foreground)]">
-            See how busy each area feels, how that compares with usual, and where to go instead.
-          </p>
-          <AutoRefresh
-            loadedAt={new Date().toISOString()}
-            timeZone={result.ok ? result.data.destination.timezone : "Asia/Kolkata"}
-          />
-        </div>
+      <CoastHero
+        title="Visitor"
+        accent="intelligence"
+        image="chapora-fort"
+        tag="Goa · Destination pressure"
+        script="Travel in balance"
+        subtitle="See how busy each area feels, how that compares with usual, and where to go instead."
+      >
+        <AutoRefresh
+          loadedAt={result.ok ? result.loadedAt : new Date().toISOString()}
+          timeZone={result.ok ? result.data.destination.timezone : "Asia/Kolkata"}
+        />
+      </CoastHero>
+      <main className="pp-wrap pp-work pp-intel">
         {result.ok ? (
           <IntelligenceDashboard
             entries={result.data.zones}
@@ -63,10 +72,13 @@ export default async function IntelligencePage() {
               <CardTitle>Zone data is unavailable</CardTitle>
               <CardDescription>{result.message}</CardDescription>
             </CardHeader>
-            <CardContent className="text-sm text-[var(--muted-foreground)]">Reload the page to try again.</CardContent>
+            <CardContent className="text-sm text-[var(--muted-foreground)]">
+              Reload the page to try again.
+            </CardContent>
           </Card>
         )}
       </main>
+      <CoastFooter />
     </div>
   );
 }

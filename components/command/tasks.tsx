@@ -304,7 +304,7 @@ export function TaskReview({
         {t.completed_at && <p>Submitted {formatTimestamp(t.completed_at)}</p>}
         {t.verified_at && <p>Verified {formatTimestamp(t.verified_at)}</p>}
       </div>
-      {t.status === "pending" && (
+      {t.status === "pending" && data.workers.some((w) => w.id !== t.assigned_to) && (
         <form
           className="flex flex-wrap items-end gap-2"
           onSubmit={(event) => {

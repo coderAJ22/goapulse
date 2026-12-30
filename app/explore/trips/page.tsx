@@ -1,11 +1,10 @@
+import { CoastHero } from "@/components/shared/coast-hero";
+import { CoastFooter } from "@/components/shared/coast-footer";
 import { SiteHeader } from "@/components/shared/site-header";
 import { ExploreSubnav } from "@/components/explore/explore-subnav";
 import { FixtureBanner } from "@/components/explore/fixture-banner";
 import { TripsDashboard } from "@/components/explore/trips-dashboard";
-import {
-  enrichPlaces,
-  loadExploreDataset,
-} from "@/components/explore/lib/explore-api";
+import { enrichPlaces, loadExploreDataset } from "@/components/explore/lib/explore-api";
 
 export const metadata = {
   title: "My Trips & Reports",
@@ -18,25 +17,25 @@ export default async function ExploreTripsPage() {
   const enriched = enrichPlaces(dataset);
 
   return (
-    <div className="min-h-screen bg-[var(--background)]">
+    <div className="coastal">
       <SiteHeader activePath="/explore" />
+      <CoastHero
+        title="My"
+        accent="trips"
+        subtitle="Revisit saved places, pick up a planned route or track an issue you reported."
+        image="benaulim-beach"
+        tag="Your Goa collection"
+        script="Keep exploring"
+      />
       <ExploreSubnav active="trips" />
-
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-[var(--foreground)]">
-            My Trips & Saved Places
-          </h1>
-          <p className="text-sm text-[var(--muted-foreground)]">
-            Keep track of bookmarked Goa spots, saved itineraries, submitted
-            reports, and verified status updates.
-          </p>
-        </div>
-
+      <main className="pp-wrap pp-work pp-trips-work">
         <FixtureBanner provenance={dataset.provenance} />
 
         <TripsDashboard places={enriched} />
       </main>
+      <CoastFooter />
     </div>
   );
 }
+
+export const dynamic = "force-dynamic";

@@ -2,14 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import {
-  CheckCircle2,
-  Flag,
-  Image as ImageIcon,
-  Info,
-  Loader2,
-  MapPin,
-} from "lucide-react";
+import { CheckCircle2, Flag, Image as ImageIcon, Info, Loader2, MapPin } from "lucide-react";
 import { Button } from "@/components/shared/ui/button";
 import {
   Card,
@@ -20,7 +13,6 @@ import {
 } from "@/components/shared/ui/card";
 import type { Destination, IncidentCategory, Place, Zone } from "@/types/database";
 import { INCIDENT_CATEGORY_OPTIONS } from "./lib/category-map";
-import { addLocalDemoReport } from "./lib/local-storage";
 import { createReportSchema } from "./lib/validation";
 
 interface ReportFormProps {
@@ -28,38 +20,26 @@ interface ReportFormProps {
   zones: Zone[];
   places: Place[];
   defaultPlaceId?: string;
+  demo: boolean;
 }
 
-export function ReportForm({
-  destination,
-  zones,
-  places,
-  defaultPlaceId,
-}: ReportFormProps) {
-  const initialPlace = defaultPlaceId
-    ? places.find((p) => p.id === defaultPlaceId)
-    : undefined;
+export function ReportForm({ destination, zones, places, defaultPlaceId, demo }: ReportFormProps) {
+  const initialPlace = defaultPlaceId ? places.find((p) => p.id === defaultPlaceId) : undefined;
 
   const [category, setCategory] = useState<IncidentCategory>("waste");
-  const [zoneId, setZoneId] = useState<string>(
-    initialPlace?.zone_id ?? zones[0]?.id ?? ""
-  );
+  const [zoneId, setZoneId] = useState<string>(initialPlace?.zone_id ?? zones[0]?.id ?? "");
   const [placeId, setPlaceId] = useState<string>(initialPlace?.id ?? "");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [lat, setLat] = useState<string>(
-    initialPlace ? String(initialPlace.lat) : ""
-  );
-  const [lng, setLng] = useState<string>(
-    initialPlace ? String(initialPlace.lng) : ""
-  );
+  const [lat, setLat] = useState<string>(initialPlace ? String(initialPlace.lat) : "");
+  const [lng, setLng] = useState<string>(initialPlace ? String(initialPlace.lng) : "");
   const [photoUrl, setPhotoUrl] = useState("");
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<{
-    mode: "cloud" | "local_demo";
+    mode: "cloud" | "shared_demo";
     title: string;
     message: string;
   } | null>(null);
@@ -92,7 +72,7 @@ export function ReportForm({
       () => {
         setError("Could not read your GPS coordinates. You can pick a place instead.");
         setLocating(false);
-      }
+      },
     );
   }
 
@@ -138,7 +118,7 @@ export function ReportForm({
 
       if (response.ok && json.success) {
         setConfirmation({
-          mode: "cloud",
+          mode: json.meta?.source === "demo" ? "shared_demo" : "cloud",
           title: parsed.data.title,
           message:
             "Submitted and queued for PlacePulse Command review.",
@@ -147,48 +127,11 @@ export function ReportForm({
       }
 
       if (response.status === 401 || response.status === 503) {
-        const now = new Date().toISOString();
-        const localId = `demo-report-${Date.now()}`;
-        addLocalDemoReport({
-          incident: {
-            id: localId,
-            destination_id: parsed.data.destination_id,
-            zone_id: parsed.data.zone_id,
-            place_id: parsed.data.place_id ?? null,
-            reporter_id: null,
-            title: parsed.data.title,
-            description: parsed.data.description,
-            category: parsed.data.category,
-            severity: parsed.data.category === "safety" ? "high" : "medium",
-            status: "reported",
-            lat: parsed.data.lat ?? null,
-            lng: parsed.data.lng ?? null,
-            photo_url: parsed.data.photo_url ?? null,
-            ai_classification: null,
-            source: "demo",
-            is_demo: true,
-            resolved_at: null,
-            created_at: now,
-            updated_at: now,
-          },
-          updates: [
-            {
-              id: `demo-update-${Date.now()}`,
-              incident_id: localId,
-              author_id: null,
-              previous_status: null,
-              new_status: "reported",
-              note: `Local preview only: ${json.message}`,
-              created_at: now,
-            },
-          ],
-        });
-
-        setConfirmation({
-          mode: "local_demo",
-          title: parsed.data.title,
-          message: `${json.message} Saved in this browser as a clearly labeled demo preview so you can inspect the tracking view.`,
-        });
+        setError(
+          response.status === 401
+            ? "Sign in to send your report. Your report has not been submitted."
+            : "Reporting is temporarily unavailable. Your report has not been submitted.",
+        );
         return;
       }
 
@@ -211,11 +154,9 @@ export function ReportForm({
             <h2 className="text-lg font-semibold text-[var(--foreground)]">
               {confirmation.mode === "cloud"
                 ? "Report received by Command"
-                : "Report saved in local demo preview"}
+                : "Demo report sent to Command"}
             </h2>
-            <p className="text-sm font-medium text-[var(--foreground)]">
-              “{confirmation.title}”
-            </p>
+            <p className="text-sm font-medium text-[var(--foreground)]">“{confirmation.title}”</p>
             <p className="mx-auto max-w-lg text-xs leading-5 text-[var(--muted-foreground)]">
               {confirmation.message}
             </p>
@@ -251,16 +192,14 @@ export function ReportForm({
           <span>Report a destination issue</span>
         </CardTitle>
         <CardDescription>
-          Help authorities and field teams address waste, damaged facilities,
-          parking issues, or safety concerns in {destination.name}.
+          Help authorities and field teams address waste, damaged facilities, parking issues, or
+          safety concerns in {destination.name}.
         </CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-5">
           <div className="space-y-2">
-            <span className="text-xs font-medium text-[var(--foreground)]">
-              Issue category
-            </span>
+            <span className="text-xs font-medium text-[var(--foreground)]">Issue category</span>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
               {INCIDENT_CATEGORY_OPTIONS.map((opt) => {
                 const selected = category === opt.value;
@@ -290,10 +229,7 @@ export function ReportForm({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <label
-                htmlFor="report-zone"
-                className="text-xs font-medium text-[var(--foreground)]"
-              >
+              <label htmlFor="report-zone" className="text-xs font-medium text-[var(--foreground)]">
                 Zone *
               </label>
               <select
@@ -337,10 +273,7 @@ export function ReportForm({
           </div>
 
           <div className="space-y-1.5">
-            <label
-              htmlFor="report-title"
-              className="text-xs font-medium text-[var(--foreground)]"
-            >
+            <label htmlFor="report-title" className="text-xs font-medium text-[var(--foreground)]">
               Short summary *
             </label>
             <input
@@ -378,10 +311,7 @@ export function ReportForm({
 
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="space-y-1.5">
-              <label
-                htmlFor="report-lat"
-                className="text-xs font-medium text-[var(--foreground)]"
-              >
+              <label htmlFor="report-lat" className="text-xs font-medium text-[var(--foreground)]">
                 Latitude (optional)
               </label>
               <input
@@ -395,10 +325,7 @@ export function ReportForm({
               />
             </div>
             <div className="space-y-1.5">
-              <label
-                htmlFor="report-lng"
-                className="text-xs font-medium text-[var(--foreground)]"
-              >
+              <label htmlFor="report-lng" className="text-xs font-medium text-[var(--foreground)]">
                 Longitude (optional)
               </label>
               <input
@@ -465,9 +392,17 @@ export function ReportForm({
           <div className="flex items-start gap-2 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-xs text-[var(--muted-foreground)]">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>
-              Live submissions persist via <code>POST /api/reports</code> into
-              the shared <code>incidents</code> table used by PlacePulse Command
-              and Field.
+              {demo ? (
+                "This local demo shares sample reports with Command. Use fictional details only."
+              ) : (
+                <>
+                  The local team can see your report.{" "}
+                  <Link className="font-semibold text-primary" href="/login?next=/explore/report">
+                    Sign in
+                  </Link>{" "}
+                  before sending it.
+                </>
+              )}
             </span>
           </div>
 

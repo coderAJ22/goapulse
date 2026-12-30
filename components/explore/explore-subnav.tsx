@@ -11,9 +11,9 @@ const TABS: Array<{
   icon: typeof Compass;
 }> = [
   { key: "discover", href: "/explore", label: "Discover", icon: Compass },
-  { key: "map", href: "/explore/map", label: "Interactive Map", icon: MapIcon },
-  { key: "planner", href: "/explore/planner", label: "Trip Planner", icon: Route },
-  { key: "report", href: "/explore/report", label: "Report Issue", icon: Flag },
+  { key: "map", href: "/explore/map", label: "Map", icon: MapIcon },
+  { key: "planner", href: "/explore/planner", label: "Planner", icon: Route },
+  { key: "report", href: "/explore/report", label: "Report", icon: Flag },
   { key: "trips", href: "/explore/trips", label: "My Trips", icon: Bookmark },
 ];
 
@@ -23,7 +23,7 @@ interface ExploreSubnavProps {
 
 export function ExploreSubnav({ active }: ExploreSubnavProps) {
   return (
-    <div className="border-b border-[var(--border)] bg-[var(--surface)]">
+    <div role="navigation" aria-label="Explore tools" className="pp-tabs">
       <div className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-4 sm:px-6 lg:px-8">
         {TABS.map((tab) => {
           const Icon = tab.icon;
@@ -31,7 +31,7 @@ export function ExploreSubnav({ active }: ExploreSubnavProps) {
           return (
             <Link
               key={tab.key}
-              href={tab.href}
+              href={tab.href} aria-current={active ? "page" : undefined}
               className={cn(
                 "inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-3 text-sm font-medium transition-colors",
                 isActive

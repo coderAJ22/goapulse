@@ -56,7 +56,7 @@ interface TripsDashboardProps {
 export function TripsDashboard({ places }: TripsDashboardProps) {
   const [activeTab, setActiveTab] = useState<TripsTab>("saved");
   const [savedIds, setSavedIds] = useState<string[]>([]);
-  const [itineraries, setItineraries] = useState<Array<{ item: SavedItinerary; isLocal: boolean }>>([]);
+  const [itineraries, setItineraries] = useState<Array<{ item: SavedItinerary; isLocal: boolean; isDemo?: boolean }>>([]);
   const [reports, setReports] = useState<Array<{ entry: DemoReportWithUpdates; isSample: boolean }>>([]);
   const [reportsNotice, setReportsNotice] = useState<string | null>(null);
 
@@ -86,6 +86,7 @@ export function TripsDashboard({ places }: TripsDashboardProps) {
             const cloudTrips = (json.data as SavedItinerary[]).map((item) => ({
               item,
               isLocal: false,
+              isDemo: json.meta?.source === "demo",
             }));
             setItineraries([...cloudTrips, ...localTrips]);
           }
@@ -100,7 +101,7 @@ export function TripsDashboard({ places }: TripsDashboardProps) {
         if (res.ok && json.success && Array.isArray(json.data)) {
           const liveReports = (json.data as DemoReportWithUpdates[]).map((entry) => ({
             entry,
-            isSample: false,
+            isSample: json.meta?.source === "demo" || entry.incident.is_demo,
           }));
           setReports(
             liveReports.length > 0
@@ -109,18 +110,17 @@ export function TripsDashboard({ places }: TripsDashboardProps) {
           );
           if (liveReports.length === 0) {
             setReportsNotice(
-              "No live reports submitted yet. Showing illustrative demo lifecycle below."
+              "No reports yet. See how a sample report progresses below."
             );
           }
         } else {
           setReportsNotice(
-            json.message ??
-              "Showing local browser previews and an illustrative demo lifecycle."
+            "Sign in to view your reports. The examples below use sample data."
           );
         }
       } catch {
         setReportsNotice(
-          "Showing local browser previews and an illustrative demo lifecycle."
+          "Unable to load your reports. The examples below use sample data."
         );
       }
     })();
@@ -168,6 +168,7 @@ export function TripsDashboard({ places }: TripsDashboardProps) {
             <button
               key={tab.key}
               type="button"
+              aria-pressed={active}
               onClick={() => setActiveTab(tab.key)}
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 text-sm font-medium transition-colors",
@@ -194,14 +195,14 @@ export function TripsDashboard({ places }: TripsDashboardProps) {
       {activeTab === "saved" ? (
         savedPlaces.length === 0 ? (
           <Card className="border-dashed">
-            <CardContent className="p-10 text-center">
+            <CardContent className="pp-empty-trips p-10 text-center">
               <Bookmark className="mx-auto h-7 w-7 text-[var(--muted-foreground)]/60" aria-hidden="true" />
               <p className="mt-3 text-sm font-semibold text-[var(--foreground)]">
                 No saved destinations yet
               </p>
               <p className="mt-1 text-xs text-[var(--muted-foreground)]">
                 Tap the heart icon on any Goa place to keep it handy here.
-                Stored locally in this browser for the MVP.
+                Your saved places stay in this browser.
               </p>
               <Button asChild size="sm" className="mt-4">
                 <Link href="/explore">Browse destinations</Link>
@@ -211,8 +212,7 @@ export function TripsDashboard({ places }: TripsDashboardProps) {
         ) : (
           <div className="space-y-3">
             <p className="text-xs text-[var(--muted-foreground)]">
-              Saved places are stored locally in this browser until a shared{" "}
-              <code>saved_places</code> table is added with Member 4.
+              Your saved places are stored in this browser.
             </p>
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {savedPlaces.map((place) => (
@@ -231,7 +231,7 @@ export function TripsDashboard({ places }: TripsDashboardProps) {
       {activeTab === "itineraries" ? (
         itineraries.length === 0 ? (
           <Card className="border-dashed">
-            <CardContent className="p-10 text-center">
+            <CardContent className="pp-empty-trips p-10 text-center">
               <Route className="mx-auto h-7 w-7 text-[var(--muted-foreground)]/60" aria-hidden="true" />
               <p className="mt-3 text-sm font-semibold text-[var(--foreground)]">
                 No saved itineraries yet
@@ -246,7 +246,7 @@ export function TripsDashboard({ places }: TripsDashboardProps) {
           </Card>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
-            {itineraries.map(({ item, isLocal }) => (
+            {itineraries.map(({ item, isLocal, isDemo }) => (
               <Card key={item.id}>
                 <CardHeader>
                   <div className="flex items-start justify-between gap-2">
@@ -258,7 +258,7 @@ export function TripsDashboard({ places }: TripsDashboardProps) {
                       </CardDescription>
                     </div>
                     <Badge variant={isLocal ? "warning" : "primary"}>
-                      {isLocal ? "Browser local" : "Cloud saved"}
+                      {isLocal ? "This browser" : isDemo ? "Demo session" : "Cloud saved"}
                     </Badge>
                   </div>
                 </CardHeader>

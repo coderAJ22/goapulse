@@ -323,13 +323,13 @@ export function ItineraryPlanner({
       <div className="space-y-4">
         {!result ? (
           <Card className="border-dashed">
-            <CardContent className="flex min-h-[320px] flex-col items-center justify-center p-8 text-center">
+            <CardContent className="pp-empty-route flex min-h-[320px] flex-col items-center justify-center p-8 text-center">
               <Route
                 className="h-8 w-8 text-[var(--muted-foreground)]/60"
                 aria-hidden="true"
               />
               <h3 className="mt-3 text-sm font-semibold text-[var(--foreground)]">
-                Your personalised route appears here
+                Your Goa itinerary
               </h3>
               <p className="mt-1 max-w-md text-xs leading-5 text-[var(--muted-foreground)]">
                 Choose your duration, interests, and crowd comfort preference to

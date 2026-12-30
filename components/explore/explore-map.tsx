@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import L from "leaflet";
+import { drawCoast } from "@/components/command/goa-map";
 import "leaflet/dist/leaflet.css";
 import type { Facility, PressureLevel, PressureSnapshot, Zone } from "@/types/database";
 import { FACILITY_TYPE_LABEL, PLACE_CATEGORY_LABEL } from "./lib/category-map";
@@ -36,6 +37,13 @@ const PRESSURE_HEX: Record<PressureLevel, string> = {
   critical: "#dc2626",
 };
 
+// Leaflet accepts HTML strings, including text supplied by the destination database.
+function popupText(value: unknown) {
+  const span = document.createElement("span");
+  span.textContent = String(value);
+  return span.innerHTML;
+}
+
 function makeDotIcon(color: string, size: number, ring = "#ffffff", label = "") {
   return L.divIcon({
     className: "placepulse-map-marker",
@@ -66,31 +74,53 @@ export function ExploreMap({
     if (!containerRef.current || mapRef.current) return;
 
     const tileUrl =
-      process.env.NEXT_PUBLIC_OSM_TILE_URL ||
-      "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
+      process.env.NEXT_PUBLIC_OSM_TILE_URL || "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
 
     const map = L.map(containerRef.current, {
       center,
       zoom,
-      scrollWheelZoom: true,
+      scrollWheelZoom: false,
+      zoomSnap: 0.0625,
       zoomControl: true,
     });
 
-    L.tileLayer(tileUrl, {
+    const clearCoast = drawCoast(map);
+    map.setMaxZoom(18);
+    if (!selectedPlaceId) {
+      map.fitBounds(
+        [
+          [15.045, 73.71],
+          [15.615, 74.02],
+        ],
+        { padding: [32, 40] },
+      );
+    }
+    // Keep the local overview beneath street tiles when the provider is unavailable.
+    const tiles = L.tileLayer(tileUrl, {
+      zIndex: 3,
       attribution:
         '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors',
       maxZoom: 18,
-    }).addTo(map);
+    });
+    function adjustTiles() {
+      if (map.getZoom() > 11.25) {
+        if (!map.hasLayer(tiles)) tiles.addTo(map);
+      } else tiles.remove();
+    }
+    adjustTiles();
+    map.on("zoomend", adjustTiles);
 
     mapRef.current = map;
     layerGroupRef.current = L.layerGroup().addTo(map);
 
     return () => {
+      map.off("zoomend", adjustTiles);
+      clearCoast();
       map.remove();
       mapRef.current = null;
       layerGroupRef.current = null;
     };
-  }, [center, zoom]);
+  }, [center, zoom, selectedPlaceId]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -120,15 +150,15 @@ export function ExploreMap({
         });
         circle.bindPopup(
           `<div style="font-family:Inter,sans-serif;min-width:190px;">
-            <div style="font-size:11px;color:#475569;text-transform:uppercase;letter-spacing:0.04em;">Zone</div>
-            <div style="font-size:14px;font-weight:600;color:#0f172a;margin-top:2px;">${zone.name}</div>
+            <div style="font-size:11px;color:#526484;text-transform:uppercase;letter-spacing:0.04em;">Zone</div>
+            <div style="font-size:14px;font-weight:600;color:#07183f;margin-top:2px;">${popupText(zone.name)}</div>
             ${
               snap
-                ? `<div style="margin-top:6px;font-size:12px;color:#0f172a;">Pressure: <strong>${snap.pressure_score}/100 (${snap.pressure_level})</strong></div>
-                   <div style="margin-top:2px;font-size:11px;color:#92400e;">Source: ${snap.source} · ${snap.confidence} confidence</div>`
-                : `<div style="margin-top:6px;font-size:12px;color:#475569;">No pressure snapshot yet</div>`
+                ? `<div style="margin-top:6px;font-size:12px;color:#07183f;">Pressure: <strong>${popupText(snap.pressure_score)}/100 (${popupText(snap.pressure_level)})</strong></div>
+                   <div style="margin-top:2px;font-size:11px;color:#92400e;">Source: ${popupText(snap.source)} · ${popupText(snap.confidence)} confidence</div>`
+                : `<div style="margin-top:6px;font-size:12px;color:#526484;">No pressure snapshot yet</div>`
             }
-          </div>`
+          </div>`,
         );
         circle.addTo(group);
       }
@@ -137,47 +167,42 @@ export function ExploreMap({
     if (layers.places || layers.alternatives) {
       for (const place of places) {
         const isAlt = place.is_alternative_candidate;
-        if (isAlt && !layers.alternatives && !layers.places) continue;
-        if (!isAlt && !layers.places) continue;
+        if (isAlt ? !layers.alternatives : !layers.places) continue;
 
         const isSelected = selectedPlaceId === place.id;
         const level = place.pressure?.pressure_level;
-        const color = isAlt
-          ? "#0f766e"
-          : level
-            ? PRESSURE_HEX[level]
-            : "#334155";
+        const color = isAlt ? "#055bd8" : level ? PRESSURE_HEX[level] : "#334155";
         const size = isSelected ? 24 : isAlt ? 20 : 18;
         const label = isAlt ? "★" : "";
 
         const marker = L.marker([place.lat, place.lng], {
-          icon: makeDotIcon(color, size, isSelected ? "#0f172a" : "#ffffff", label),
+          icon: makeDotIcon(color, size, isSelected ? "#07183f" : "#ffffff", label),
           title: place.name,
         });
 
         marker.bindPopup(
           `<div style="font-family:Inter,sans-serif;min-width:210px;">
-            <div style="font-size:11px;color:#475569;">${PLACE_CATEGORY_LABEL[place.category]}${isAlt ? " · Calmer alternative" : ""}</div>
-            <div style="font-size:14px;font-weight:600;color:#0f172a;margin-top:2px;">${place.name}</div>
+            <div style="font-size:11px;color:#526484;">${PLACE_CATEGORY_LABEL[place.category]}${isAlt ? " · Calmer alternative" : ""}</div>
+            <div style="font-size:14px;font-weight:600;color:#07183f;margin-top:2px;">${popupText(place.name)}</div>
             ${
               place.pressure
-                ? `<div style="margin-top:6px;font-size:12px;color:#0f172a;">Est. pressure: <strong>${place.pressure.pressure_score}/100 (${place.pressure.pressure_level})</strong></div>`
+                ? `<div style="margin-top:6px;font-size:12px;color:#07183f;">Est. pressure: <strong>${popupText(place.pressure.pressure_score)}/100 (${popupText(place.pressure.pressure_level)})</strong></div>`
                 : ""
             }
             ${
               place.best_visit_window
-                ? `<div style="margin-top:3px;font-size:11px;color:#475569;">Best window: ${place.best_visit_window}</div>`
+                ? `<div style="margin-top:3px;font-size:11px;color:#526484;">Best window: ${popupText(place.best_visit_window)}</div>`
                 : ""
             }
             <div style="margin-top:8px;display:flex;gap:10px;align-items:center;">
-              <a href="/explore/places/${place.slug}" style="font-size:12px;font-weight:600;color:#0f766e;text-decoration:none;">View details &rarr;</a>
+              <a href="/explore/places/${encodeURIComponent(place.slug)}" style="font-size:12px;font-weight:600;color:#055bd8;text-decoration:none;">View details &rarr;</a>
               ${
                 place.pressure?.is_demo
                   ? `<span style="font-size:10px;color:#92400e;">Demo data</span>`
                   : ""
               }
             </div>
-          </div>`
+          </div>`,
         );
 
         if (onSelectPlace) {
@@ -195,11 +220,7 @@ export function ExploreMap({
         if (!isParking && !layers.facilities) continue;
 
         const color =
-          fac.status === "operational"
-            ? isParking
-              ? "#1e40af"
-              : "#475569"
-            : "#d97706";
+          fac.status === "operational" ? (isParking ? "#1e40af" : "#526484") : "#d97706";
 
         const marker = L.marker([fac.lat, fac.lng], {
           icon: makeDotIcon(color, isParking ? 16 : 12, "#ffffff", isParking ? "P" : ""),
@@ -208,11 +229,11 @@ export function ExploreMap({
 
         marker.bindPopup(
           `<div style="font-family:Inter,sans-serif;min-width:180px;">
-            <div style="font-size:11px;color:#475569;">${FACILITY_TYPE_LABEL[fac.facility_type]}</div>
-            <div style="font-size:13px;font-weight:600;color:#0f172a;margin-top:2px;">${fac.name}</div>
-            <div style="margin-top:4px;font-size:11px;color:${fac.status === "operational" ? "#166534" : "#92400e"};">Status: ${fac.status}</div>
-            ${fac.capacity_notes ? `<div style="margin-top:3px;font-size:11px;color:#475569;">${fac.capacity_notes}</div>` : ""}
-          </div>`
+            <div style="font-size:11px;color:#526484;">${FACILITY_TYPE_LABEL[fac.facility_type]}</div>
+            <div style="font-size:13px;font-weight:600;color:#07183f;margin-top:2px;">${popupText(fac.name)}</div>
+            <div style="margin-top:4px;font-size:11px;color:${fac.status === "operational" ? "#166534" : "#92400e"};">Status: ${popupText(fac.status)}</div>
+            ${fac.capacity_notes ? `<div style="margin-top:3px;font-size:11px;color:#526484;">${popupText(fac.capacity_notes)}</div>` : ""}
+          </div>`,
         );
         marker.addTo(group);
       }

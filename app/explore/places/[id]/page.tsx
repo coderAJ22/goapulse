@@ -1,3 +1,4 @@
+import {CoastFooter} from "@/components/shared/coast-footer";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -36,6 +37,8 @@ import {
   loadExploreDataset,
 } from "@/components/explore/lib/explore-api";
 
+export const metadata = {title: "Destination guide"};
+
 interface PlaceDetailPageProps {
   params: Promise<{ id: string }>;
 }
@@ -62,11 +65,11 @@ export default async function PlaceDetailPage({ params }: PlaceDetailPageProps) 
   const zoneAlerts = dataset.alerts.filter((a) => a.zone_id === place.zone_id);
 
   return (
-    <div className="min-h-screen bg-[var(--background)]">
+    <div className="coastal pp-detail">
       <SiteHeader activePath="/explore" />
       <ExploreSubnav active="discover" />
 
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+      <main className="pp-wrap pp-work">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href="/explore"
@@ -100,7 +103,7 @@ export default async function PlaceDetailPage({ params }: PlaceDetailPageProps) 
                   {place.name}
                 </span>
                 <span className="mt-0.5 text-xs text-[var(--muted-foreground)]">
-                  Photo asset pending upload to place-media bucket
+                  Photo unavailable
                 </span>
               </div>
             )}
@@ -294,7 +297,7 @@ export default async function PlaceDetailPage({ params }: PlaceDetailPageProps) 
             ))}
           </div>
         </section>
-      </main>
+      </main><CoastFooter/>
     </div>
   );
 }

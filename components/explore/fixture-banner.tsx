@@ -13,21 +13,10 @@ export function FixtureBanner({ provenance }: FixtureBannerProps) {
   }
 
   return (
-    <div
-      role="status"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#fde68a] bg-[#fffbeb] px-4 py-2.5 text-xs text-[#92400e]"
-    >
-      <div className="flex items-start gap-2">
-        <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-        <p className="leading-5">
-          <span className="font-semibold">Simulated Goa data:</span>{" "}
-          {provenance.note} Updated {formatTimestamp(provenance.fetchedAt)}.
-        </p>
-      </div>
-      <DataSourceBadge
-        source={provenance.source}
-        confidence={provenance.confidence}
-      />
+    <div role="status" className="pp-source">
+      <Info size={15} />
+      <span>Simulated Goa data · {formatTimestamp(provenance.fetchedAt)} IST</span>
+      <DataSourceBadge source={provenance.source} confidence={provenance.confidence} />
     </div>
   );
 }
