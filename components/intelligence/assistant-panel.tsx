@@ -1,8 +1,9 @@
 "use client";
 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { MapPin, MessageCircle, Send, Square, X } from "lucide-react";
+import { ArrowRight, MapPin, MessageCircle, Send, Square, X } from "lucide-react";
+import { useAssistantPageContext } from "./assistant-page-context";
 import { Button } from "@/components/shared/ui/button";
 import { MAX_ANSWER_LENGTH, MAX_MESSAGES, MAX_QUESTION_LENGTH } from "@/lib/intelligence/assistant/limits";
 import type { ApiErrorResponse } from "@/types/api";
@@ -14,6 +15,7 @@ interface Turn {
   status: string | null;
   error: string | null;
   places: AssistantPlaceLink[];
+  pages: AssistantPlaceLink[];
   basis: AssistantBasis | null;
 }
 
@@ -29,8 +31,8 @@ const FAILED = "The assistant can't be reached. Check the connection and try aga
 const STARTERS = [
   "Where is it quiet right now?",
   "Where should I go instead of Baga Beach?",
-  "Is this area busy right now?",
-  "What is the weather forecast for Goa tomorrow?",
+  "Take me to the map",
+  "How do I report litter?",
 ];
 
 function applyEvent(turn: Turn, event: AssistantEvent): Turn {
@@ -40,7 +42,7 @@ function applyEvent(turn: Turn, event: AssistantEvent): Turn {
     case "text":
       return { ...turn, status: null, answer: turn.answer + event.text };
     case "done":
-      return { ...turn, status: null, places: event.places, basis: event.basis };
+      return { ...turn, status: null, places: event.places, pages: event.pages ?? [], basis: event.basis };
     case "error":
       return { ...turn, status: null, answer: "", error: event.message };
   }
@@ -72,12 +74,9 @@ async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<Ass
   }
 }
 
-interface AssistantPanelProps {
-  zone: { slug: string; name: string };
-  isDemo: boolean;
-}
-
-export function AssistantPanel({ zone, isDemo }: AssistantPanelProps) {
+export function AssistantPanel() {
+  const { zone, isDemo } = useAssistantPageContext();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -102,6 +101,12 @@ export function AssistantPanel({ zone, isDemo }: AssistantPanelProps) {
     requestAnimationFrame(() => opener.current?.focus());
   }
 
+  /** The chat stays open on a wide screen. On a phone it covers the page, so it gets out of the way. */
+  function goTo(href: string) {
+    router.push(href);
+    if (window.matchMedia("(max-width: 639px)").matches) setOpen(false);
+  }
+
   async function ask(text: string) {
     const question = text.trim();
     if (!question || answering) return;
@@ -113,13 +118,13 @@ export function AssistantPanel({ zone, isDemo }: AssistantPanelProps) {
 
     setDraft("");
     setAnswering(true);
-    setTurns((all) => [...all, { question, answer: "", status: THINKING, error: null, places: [], basis: null }]);
+    setTurns((all) => [...all, { question, answer: "", status: THINKING, error: null, places: [], pages: [], basis: null }]);
     input.current?.focus();
     try {
       const response = await fetch("/api/intelligence/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages, zone: zone.slug }),
+        body: JSON.stringify({ messages, zone: zone?.slug }),
         signal: controller.signal,
       });
       if (!response.ok || !response.body) {
@@ -147,6 +152,9 @@ export function AssistantPanel({ zone, isDemo }: AssistantPanelProps) {
 
   if (!open) {
     return (
+      <>
+      {/* Room to scroll the end of a page out from under the button. */}
+      <div aria-hidden className="h-20" />
       <Button
         ref={opener}
         size="lg"
@@ -157,6 +165,7 @@ export function AssistantPanel({ zone, isDemo }: AssistantPanelProps) {
         <MessageCircle aria-hidden className="h-5 w-5" />
         Ask anything
       </Button>
+      </>
     );
   }
 
@@ -167,14 +176,14 @@ export function AssistantPanel({ zone, isDemo }: AssistantPanelProps) {
       onKeyDown={(event) => {
         if (event.key === "Escape") close();
       }}
-      className="fixed inset-0 z-50 flex flex-col bg-[var(--surface)] sm:inset-auto sm:bottom-6 sm:right-6 sm:h-[min(38rem,calc(100dvh-3rem))] sm:w-96 sm:rounded-lg sm:border sm:border-[var(--border)] sm:shadow-xl"
+      className="fixed inset-0 z-50 flex flex-col bg-[var(--surface)] sm:inset-auto sm:bottom-6 sm:right-6 sm:h-[min(38rem,calc(100dvh-3rem))] sm:w-96 sm:rounded-2xl sm:border sm:border-[var(--border)] sm:shadow-xl"
     >
       <header className="flex items-start justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
         <div className="min-w-0">
           <h2 id="assistant-title" className="text-sm font-semibold">
             Ask anything
           </h2>
-          <p className="truncate text-xs text-[var(--muted-foreground)]">Viewing {zone.name}</p>
+          {zone ? <p className="truncate text-xs text-[var(--muted-foreground)]">Viewing {zone.name}</p> : null}
         </div>
         <Button variant="ghost" size="icon" aria-label="Close" onClick={close}>
           <X aria-hidden className="h-4 w-4" />
@@ -184,7 +193,7 @@ export function AssistantPanel({ zone, isDemo }: AssistantPanelProps) {
       <div ref={log} className="flex-1 space-y-5 overflow-y-auto px-4 py-4 text-sm leading-6">
         {turns.length === 0 ? (
           <div className="space-y-3">
-            <p>Ask where it is quiet, where to go instead, or anything else.</p>
+            <p>Ask where it is quiet, how to do something here, or to be taken to a page.</p>
             <ul className="space-y-2">
               {STARTERS.map((starter) => (
                 <li key={starter}>
@@ -213,20 +222,24 @@ export function AssistantPanel({ zone, isDemo }: AssistantPanelProps) {
             ) : null}
             {turn.error ? <p className="rounded-lg bg-[var(--surface-muted)] px-3 py-2">{turn.error}</p> : null}
             {turn.basis ? <p className="text-xs text-[var(--muted-foreground)]">{BASIS_LABELS[turn.basis]}</p> : null}
+            {turn.pages.map((page) => (
+              <Button key={page.href} className="w-full justify-between rounded-full" onClick={() => goTo(page.href)}>
+                Open {page.name}
+                <ArrowRight aria-hidden className="h-4 w-4" />
+              </Button>
+            ))}
             {turn.places.length > 0 ? (
               <ul className="flex flex-wrap gap-2">
                 {turn.places.map((place) => (
                   <li key={place.href}>
-                    {/* A new tab keeps the conversation open. */}
-                    <Link
-                      href={place.href}
-                      target="_blank"
+                    <button
+                      type="button"
+                      onClick={() => goTo(place.href)}
                       className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--border)] px-3 text-xs font-medium text-[var(--primary)] hover:bg-[var(--surface-muted)]"
                     >
                       <MapPin aria-hidden className="h-3.5 w-3.5" />
                       {place.name}
-                      <span className="sr-only"> (opens in a new tab)</span>
-                    </Link>
+                    </button>
                   </li>
                 ))}
               </ul>

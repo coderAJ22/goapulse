@@ -13,6 +13,7 @@ const DEMO_ACCOUNTS = [
   { n: 2, email: "authority@placepulse.local", fullName: "Demo Authority", role: "authority", zone: null },
   { n: 3, email: "field@placepulse.local", fullName: "Demo Field Crew (North)", role: "field_worker", zone: 1 },
   { n: 4, email: "field2@placepulse.local", fullName: "Demo Field Crew (South)", role: "field_worker", zone: 4 },
+  { n: 5, email: "admin@placepulse.local", fullName: "Demo Admin", role: "admin", zone: null },
 ] as const;
 
 const accountId = (n: number) => `eeeeeeee-0000-4000-8000-${String(n).padStart(12, "0")}`;

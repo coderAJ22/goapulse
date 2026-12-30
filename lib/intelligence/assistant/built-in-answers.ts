@@ -1,4 +1,5 @@
 import type { FacilityType, PlaceCategory } from "@/types/database";
+import { pageFor, PAGES, type PageKey } from "./pages.ts";
 import { lookUpDistance, lookUpFacilities, lookUpPlaceDetails, lookUpTypicalDay } from "./data-lookups.ts";
 import { lookUpAlternatives, lookUpPlaces, lookUpZones, mentions, mentionsZone, normalize, type LookupContext } from "./lookups.ts";
 
@@ -9,6 +10,7 @@ import { lookUpAlternatives, lookUpPlaces, lookUpZones, mentions, mentionsZone, 
 export interface BuiltInAnswer {
   text: string;
   places: Array<{ id: string; name: string }>;
+  page?: PageKey;
 }
 
 type Zones = Awaited<ReturnType<typeof lookUpZones>>;
@@ -19,7 +21,7 @@ export const CANNOT_ANSWER =
   "I can't answer that while the AI is unavailable. I can still help with crowds, calmer alternatives, best times, places, facilities and distances in Goa.";
 
 const HELP =
-  "Hi! Ask me where it's quiet, how busy an area is, when to go, where to go instead, what a place is like, how far apart two places are, or where to find toilets, parking or first aid.";
+  "Hi! Ask me where it's quiet, how busy an area is, when to go, where to go instead, what a place is like, how far apart two places are, where to find toilets, parking or first aid, or ask me to take you to any page.";
 const EMERGENCY = "In an emergency, call 112 now.";
 const REPORT = "To report a problem such as litter or a broken facility, use the Report page under Explore.";
 
@@ -65,7 +67,11 @@ export async function answerFromRules(
 ): Promise<BuiltInAnswer> {
   const question = normalize(rawQuestion);
   if (/\b(emergency|drowning|drowned|accident|ambulance|police)\b/.test(question)) return { text: EMERGENCY, places: [] };
-  if (/\b(report|complain\w*|broken|overflowing|litter\w*|dirty)\b/.test(question)) return { text: REPORT, places: [] };
+  const page = pageFor(question);
+  if (page === "report" || /\b(report|complain\w*|broken|overflowing|litter\w*|dirty)\b/.test(question)) {
+    return { text: REPORT, places: [], page: page ?? "report" };
+  }
+  if (page) return { text: `Here is the ${PAGES[page].name} page. ${PAGES[page].help}`, places: [], page };
   if (/^(hi|hii+|hello|hey|namaste|help)\b/.test(question) || /\bwhat can you (do|help)\b/.test(question)) {
     return { text: HELP, places: [] };
   }

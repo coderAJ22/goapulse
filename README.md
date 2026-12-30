@@ -53,9 +53,10 @@ There is nothing to install or configure. The first request creates the database
 | --- | --- |
 | `tourist@placepulse.local` | tourist |
 | `authority@placepulse.local` | authority (Command) |
+| `admin@placepulse.local` | admin (Admin portal) |
 | `field@placepulse.local`, `field2@placepulse.local` | field worker (Field) |
 
-The password for all four is `placepulse-demo`. Set `DEMO_PASSWORD` in `.env.local` before the first start to change it.
+The password for all five is `placepulse-demo`. Set `DEMO_PASSWORD` in `.env.local` before the first start to change it.
 
 - **Start again with fresh data:** stop the app, then run `npm run db:reset -- --yes`. This deletes everything saved in `.data/`.
 - **One app at a time:** a second app or script using the same `.data/` folder is refused.

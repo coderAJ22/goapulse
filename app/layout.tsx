@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import { AssistantPanel } from "@/components/intelligence/assistant-panel";
 import "./globals.css";
 import "@/components/command/operations.css";
 import "./coastal.css";
@@ -27,7 +28,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={inter.variable}>
-      <body className="min-h-screen font-sans antialiased">{children}</body>
+      <body className="min-h-screen font-sans antialiased">
+        {children}
+        <AssistantPanel />
+      </body>
     </html>
   );
 }

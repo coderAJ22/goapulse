@@ -1,19 +1,15 @@
 import "server-only";
-import { requireRole, type AuthGuardSuccess } from "@/lib/supabase/auth";
-import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-import { isServiceRoleConfigured } from "@/lib/supabase/env";
-import { getLocalSnapshotsWithLive, getLocalStore, isLocalDemoMode } from "@/lib/demo/local-store";
+import { requireRole, type AuthGuardSuccess } from "@/lib/db/auth";
+import { createAdminDb } from "@/lib/db/server";
 import { apiError, apiSuccess } from "@/lib/utils/api-response";
 import { accessError, type Edit } from "./validation";
-import { activeTask, type Snapshot, type Tables, type Reading } from "./model";
+import { type Snapshot, type Tables, type Reading } from "./model";
 
 export async function adminAccess() {
-  if (isLocalDemoMode()) return { ok: true as const, session: null };
   const result = await requireRole(["admin"]);
   if (!result.ok) return result;
   return { ok: true as const, session: result };
 }
-const sampleId = "00000000-0000-0000-0000-000000000004";
 const columns: Record<keyof Tables, string> = {
   profiles:
     "id,email,full_name,role,assigned_destination_id,assigned_zone_id,created_at,updated_at",
@@ -31,64 +27,14 @@ const columns: Record<keyof Tables, string> = {
 const measurements = "zone_id,pressure_score,recorded_at,source,confidence,is_demo";
 
 // Only project the fields used by this workspace. No auth tokens, contact numbers or evidence URLs.
-export async function snapshot(session: AuthGuardSuccess | null): Promise<Snapshot> {
+export async function snapshot(session: AuthGuardSuccess): Promise<Snapshot> {
   const captured = new Date().toISOString();
-  const actor = session
-    ? {
-        id: session.user.id,
-        name: session.profile?.full_name || session.user.email || "Administrator",
-      }
-    : { id: sampleId, name: "Demo Admin" };
+  const actor = {
+    id: session.user.id,
+    name: session.profile?.full_name || session.user.email || "Administrator",
+  };
   const partial: string[] = [];
-  if (!session) {
-    const store = getLocalStore();
-    const sample = <K extends keyof Tables>(k: K): Tables[K][] =>
-      store[k].map(
-        (row) =>
-          ({
-            ...Object.fromEntries(
-              columns[k].split(",").map((field) => [field, Reflect.get(row, field) ?? null]),
-            ),
-            updated_at: row.updated_at || ("created_at" in row && row.created_at) || store.seededAt,
-          }) as Tables[K],
-      );
-    const profiles = sample("profiles");
-    profiles.push({
-      id: sampleId,
-      full_name: actor.name,
-      email: "admin@local-demo.placepulse",
-      role: "admin",
-      assigned_destination_id: null,
-      assigned_zone_id: null,
-      created_at: store.seededAt,
-      updated_at: store.seededAt,
-    });
-    return {
-      actor,
-      mode: "sample",
-      catalogWrite: true,
-      captured,
-      partial,
-      profiles,
-      destinations: sample("destinations"),
-      zones: sample("zones"),
-      places: sample("places"),
-      facilities: sample("facilities"),
-      incidents: sample("incidents"),
-      tasks: sample("tasks"),
-      readings: getLocalSnapshotsWithLive(new Date(captured))
-        .filter((s) => !s.place_id)
-        .map(({ zone_id, pressure_score, recorded_at, source, confidence, is_demo }) => ({
-          zone_id,
-          pressure_score,
-          recorded_at,
-          source,
-          confidence,
-          is_demo,
-        })),
-    };
-  }
-  const db = session.supabase;
+  const db = session.db;
   async function read<K extends keyof Tables>(key: K): Promise<Tables[K][]> {
     const { data, error, count } = await db
       .from(key)
@@ -125,7 +71,7 @@ export async function snapshot(session: AuthGuardSuccess | null): Promise<Snapsh
   return {
     actor,
     mode: "connected",
-    catalogWrite: isServiceRoleConfigured(),
+    catalogWrite: true,
     captured,
     partial,
     profiles,
@@ -141,50 +87,39 @@ export async function snapshot(session: AuthGuardSuccess | null): Promise<Snapsh
 
 const conflict = () =>
   apiError("CONFLICT", "This record changed. Refresh the portal before saving again.");
-export async function updateRecord(session: AuthGuardSuccess | null, edit: Edit) {
+export async function updateRecord(session: AuthGuardSuccess, edit: Edit) {
   const { table, id, version, ...fields } = edit;
   const now = new Date().toISOString();
   const values = table === "facilities" ? { ...fields, last_checked_at: now } : fields;
   if (edit.table === "profiles") {
-    const issue = accessError(edit, session?.user.id ?? sampleId);
+    const issue = accessError(edit, session.user.id);
     if (issue) return apiError("FORBIDDEN", issue);
     const dest = edit.assigned_destination_id,
       zone = edit.assigned_zone_id;
-    const store = session ? null : getLocalStore();
     if (dest) {
-      const valid = session
-        ? (
-            await session.supabase
-              .from("destinations")
-              .select("id")
-              .eq("id", dest)
-              .eq("is_active", true)
-              .maybeSingle()
-          ).data
-        : store?.destinations.find((d) => d.id === dest && d.is_active);
-      if (!valid) return apiError("VALIDATION_ERROR", "Choose an active destination.");
+      const { data } = await session.db
+        .from("destinations")
+        .select("id")
+        .eq("id", dest)
+        .eq("is_active", true)
+        .maybeSingle();
+      if (!data) return apiError("VALIDATION_ERROR", "Choose an active destination.");
     }
     if (zone) {
-      const valid = session
-        ? (
-            await session.supabase
-              .from("zones")
-              .select("id")
-              .eq("id", zone)
-              .eq("destination_id", dest)
-              .eq("is_active", true)
-              .maybeSingle()
-          ).data
-        : store?.zones.find((z) => z.id === zone && z.destination_id === dest && z.is_active);
-      if (!valid) return apiError("VALIDATION_ERROR", "That zone is outside this destination.");
+      const { data } = await session.db
+        .from("zones")
+        .select("id")
+        .eq("id", zone)
+        .eq("destination_id", dest)
+        .eq("is_active", true)
+        .maybeSingle();
+      if (!data) return apiError("VALIDATION_ERROR", "That zone is outside this destination.");
     }
-    const assignments = session
-      ? await session.supabase
-          .from("tasks")
-          .select("destination_id,zone_id")
-          .eq("assigned_to", id)
-          .not("status", "in", "(verified,cancelled)")
-      : { data: store?.tasks.filter((t) => t.assigned_to === id && activeTask(t)) };
+    const assignments = await session.db
+      .from("tasks")
+      .select("destination_id,zone_id")
+      .eq("assigned_to", id)
+      .not("status", "in", "(verified,cancelled)");
     if (!assignments.data)
       return apiError("SERVICE_UNAVAILABLE", "Could not confirm open assignments.");
     if (
@@ -198,28 +133,14 @@ export async function updateRecord(session: AuthGuardSuccess | null, edit: Edit)
         "Finish or reassign this member’s open tasks before changing their access.",
       );
   }
-  if (!session) {
-    const store = getLocalStore();
-    const row = store[table].find((item) => item.id === id);
-    if (!row) return apiError("NOT_FOUND", "Record not found.");
-    if ((row.updated_at || row.created_at || store.seededAt) !== version) return conflict();
-    Object.assign(row, values, { updated_at: now });
-  } else {
-    // Profile writes use the signed-in session and existing admin RLS. Catalog tables
-    // only have public SELECT policies. Never accept arbitrary table or column names.
-    if (table !== "profiles" && !isServiceRoleConfigured())
-      return apiError(
-        "SERVICE_UNAVAILABLE",
-        "Catalog editing requires a configured server client.",
-      );
-    const db = table === "profiles" ? session.supabase : createAdminSupabaseClient();
-    const query = db.from(table).update(values).eq("id", id).eq("updated_at", version);
-    // The admin client bypasses RLS, so apply the same active catalog scope as the read policies.
-    if (table === "destinations" || table === "places" || table === "zones")
-      query.eq("is_active", true);
-    const { data, error } = await query.select("id").maybeSingle();
-    if (error) return apiError("INTERNAL_ERROR", "The database could not save this change.");
-    if (!data) return conflict();
-  }
-  return apiSuccess({ id }, "Changes saved", { meta: { source: session ? "live" : "demo" } });
+  // Profile writes use the signed-in session and its admin policy. Catalog tables only have
+  // public read policies. Never accept arbitrary table or column names.
+  const db = table === "profiles" ? session.db : await createAdminDb();
+  const query = db.from(table).update(values).eq("id", id).eq("updated_at", version);
+  // The admin client skips the policies, so apply the same active catalog scope as the read policies.
+  if (table === "destinations" || table === "places" || table === "zones") query.eq("is_active", true);
+  const { data, error } = await query.select("id").maybeSingle();
+  if (error) return apiError("INTERNAL_ERROR", "The database could not save this change.");
+  if (!data) return conflict();
+  return apiSuccess({ id }, "Changes saved", { meta: { source: "live" } });
 }

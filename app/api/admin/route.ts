@@ -8,7 +8,7 @@ export async function GET() {
   if (!access.ok) return access.response;
   try {
     const response = apiSuccess(await snapshot(access.session), "Administration data loaded", {
-      meta: { source: access.session ? "computed" : "demo" },
+      meta: { source: "computed" },
     });
     response.headers.set("Cache-Control", "private, no-store");
     return response;

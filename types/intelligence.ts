@@ -238,7 +238,7 @@ export type AssistantBasis = "ai" | "ai_web" | "built_in";
 export type AssistantEvent =
   | { type: "status"; text: string }
   | { type: "text"; text: string }
-  | { type: "done"; places: AssistantPlaceLink[]; basis: AssistantBasis }
+  | { type: "done"; places: AssistantPlaceLink[]; pages?: AssistantPlaceLink[]; basis: AssistantBasis }
   | { type: "error"; message: string };
 
 /* Short-term outlook and visitor redirect simulator */

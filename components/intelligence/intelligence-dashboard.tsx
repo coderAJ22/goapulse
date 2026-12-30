@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { describeOutlook } from "@/lib/intelligence/plain-language";
 import { cn } from "@/lib/utils/cn";
 import type { PlainSignal, TrendDirection, ZoneAnalysis, ZoneOutlookEntry } from "@/types/intelligence";
-import { AssistantPanel } from "./assistant-panel";
+import { useShareWithAssistant } from "./assistant-page-context";
 import { RedirectSimulator } from "./redirect-simulator";
 import { SeatRow } from "./seat-row";
 import { TechnicalBreakdown } from "./technical-breakdown";
@@ -59,6 +59,7 @@ interface IntelligenceDashboardProps {
 export function IntelligenceDashboard({ entries, destinationName, isDemo, timeZone, loadedAt }: IntelligenceDashboardProps) {
   const [selectedId, setSelectedId] = useState(entries[0]?.zone.zone_id);
   const selected = entries.find((e) => e.zone.zone_id === selectedId) ?? entries[0];
+  useShareWithAssistant(selected?.zone.slug, selected?.zone.name, isDemo);
 
   if (!selected) {
     return (
@@ -184,7 +185,6 @@ export function IntelligenceDashboard({ entries, destinationName, isDemo, timeZo
       </div>
 
       <RedirectSimulator zones={entries.map((e) => e.zone)} />
-      <AssistantPanel zone={zone} isDemo={isDemo} />
     </div>
   );
 }
