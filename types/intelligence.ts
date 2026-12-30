@@ -219,6 +219,28 @@ export interface InterventionOutcome {
   caveat: string;
 }
 
+/* Visitor assistant */
+
+export interface AssistantMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface AssistantPlaceLink {
+  name: string;
+  href: string;
+}
+
+/** How an answer was made. `built_in` means fixed rules, because the AI could not be used. */
+export type AssistantBasis = "ai" | "ai_web" | "built_in";
+
+/** One line of the /api/intelligence/chat stream. */
+export type AssistantEvent =
+  | { type: "status"; text: string }
+  | { type: "text"; text: string }
+  | { type: "done"; places: AssistantPlaceLink[]; basis: AssistantBasis }
+  | { type: "error"; message: string };
+
 /* Short-term outlook and visitor redirect simulator */
 
 export interface OutlookCrossing {

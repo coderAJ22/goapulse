@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { describeOutlook } from "@/lib/intelligence/plain-language";
 import { cn } from "@/lib/utils/cn";
 import type { PlainSignal, TrendDirection, ZoneAnalysis, ZoneOutlookEntry } from "@/types/intelligence";
+import { AssistantPanel } from "./assistant-panel";
 import { RedirectSimulator } from "./redirect-simulator";
 import { SeatRow } from "./seat-row";
 import { TechnicalBreakdown } from "./technical-breakdown";
@@ -182,6 +183,7 @@ export function IntelligenceDashboard({ entries, destinationName, isDemo, timeZo
       </div>
 
       <RedirectSimulator zones={entries.map((e) => e.zone)} />
+      <AssistantPanel zone={zone} isDemo={isDemo} />
     </div>
   );
 }
