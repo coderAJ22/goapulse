@@ -105,7 +105,7 @@ export async function answerFromRules(
     const trip = await lookUpDistance(context, from.name, to.name);
     if ("rough_drive" in trip) {
       return finish(
-        `${from.name} to ${to.name} is about ${trip.straight_line_km} km in a straight line, roughly ${trip.rough_drive} by road.`,
+        `${from.name} to ${to.name} is about ${trip.straight_line_km} km in a straight line, ${trip.rough_drive} by road.`,
         [from, to],
         false
       );
