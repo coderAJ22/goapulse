@@ -16,7 +16,7 @@ import {
   recalculateZone,
   saveSnapshot,
 } from "../lib/intelligence/service.ts";
-import type { PressureSnapshot } from "../types/database.ts";
+import type { PressureSnapshot, Task } from "../types/database.ts";
 
 // Weather is not under test, and tests should not depend on the network.
 globalThis.fetch = () => Promise.reject(new Error("offline"));
@@ -79,6 +79,27 @@ test("the Intelligence features all have data to work with", async () => {
   assert.ok(simulation.from.change < 0);
   const { outcomes } = await getInterventionOutcomes(db, { destination: "goa", days: 14, now: NOW });
   assert.ok(outcomes.length > 20 && outcomes.every((o) => o.assessment !== "insufficient_data"));
+});
+
+test("finished demo work is dated by the given time, not by the computer clock", async () => {
+  const { data } = await db.from("tasks").select("*").eq("status", "verified").returns<Task[]>();
+  assert.ok(data!.length > 20);
+  for (const task of data!) assert.ok(Date.parse(task.completed_at!) <= NOW.getTime(), `${task.title} finishes in the future`);
+});
+
+test("every zone is described in everyday words next to its unchanged score", async () => {
+  const { zones } = await getZoneRankings(db, { ...goa, now: NOW });
+  for (const zone of zones) {
+    assert.equal(zone.score, zone.snapshot!.pressure_score);
+    assert.ok(zone.plain_language!.signals.every((s) => s.text));
+    assert.equal(zone.plain_language!.comparison.versus_usual!.basis, "same_time_of_day");
+    assert.match(zone.plain_language!.basis, /Simulated demo data/);
+    assert.doesNotMatch(JSON.stringify(zone.plain_language), /NaN|undefined|Infinity/);
+  }
+  assert.match(zones[0].plain_language!.comparison.across_zones!, /^Busiest zone in Goa/);
+  assert.match(zones[7].plain_language!.comparison.across_zones!, /^Calmest zone in Goa/);
+  const [one] = (await getZoneRankings(db, { ...goa, zone: HUB, now: NOW })).zones;
+  assert.deepEqual(one.plain_language, zones.find((z) => z.zone_id === HUB)!.plain_language);
 });
 
 test("a refresh rewrites the current reading, and closing incidents lowers the score", async () => {

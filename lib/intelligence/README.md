@@ -50,6 +50,25 @@ The endpoints marked "new" are not in `docs/API_CONTRACTS.md` yet.
 - Setting a stored recommendation to `accepted` or `dismissed` hides the matching suggestion.
 - Show the `caveat` with every intervention outcome.
 
+## Everyday wording
+
+`plain-language.ts` turns finished readings into comparisons for visitors. It is fixed rules, not AI, and never feeds back into the score. `/zones`, `/outlook` and `/pressure/[zoneId]` add it to each zone as `plain_language`; `/overview` adds it to `busiest_zone` and `calmest_zone`. All earlier fields are unchanged.
+
+| Field | Example |
+| --- | --- |
+| `headline` | "Crowded, so expect queues" |
+| `analogy` | "Like a packed sunset viewpoint", one per level |
+| `signals[]` | `{ key, label, text }`; `text` is `null` without a reading |
+| `comparison.across_zones` | "About 4× as full as South Coast Calm" |
+| `comparison.versus_usual` | `{ text, difference, usual_score, basis, readings_used }` |
+| `tip` | "For a calmer trip, visit before 10:00, when it is usually calmer, or drive ~30 min north to Mandrem Beach." |
+| `basis` | Data origin, confidence and limits. Show it wherever you show the wording. |
+
+- "× as full" divides visitors per recommended capacity. Dividing one score by another would mean nothing.
+- "Usual" is the average within an hour of the same time of day over the past 7 days, leaving out the last 12 hours. With too few of those it uses the average of the whole week.
+- The tip comes from the same history and from the alternatives below.
+- 50 people per tour bus, extra travel minutes, and drive times (straight line × 1.4 at 35 km/h) are rules of thumb. Label them as rough.
+
 ## Alternatives
 
 Suggestions appear for places in zones at 50 or above. They must be flagged `is_alternative_candidate`, sit in another zone below 50, be at least 10 points calmer and be within 80 km in a straight line. Suitability is 40% lower pressure, 25% similarity, 20% distance and 15% working facilities.
@@ -64,7 +83,7 @@ Moves a share of one zone's visitors to another and rescores both. Incidents, fa
 
 ## Page
 
-`/intelligence` shows zone scores, the outlook, the score breakdown and the simulator. It needs no sign-in and never requests staff data. It is not in the shared navigation, which Member 4 owns.
+`/intelligence` leads with the everyday wording. Scores, factor points, the formula, raw signals and the outlook chart are under "Show technical breakdown", and the simulator has the same panel. It needs no sign-in and never requests staff data. It is not in the shared navigation, which Member 4 owns.
 
 ## Demo data
 
@@ -78,7 +97,7 @@ Before presenting, run `npm run db:reset -- --yes` with the app stopped, so open
 
 ### Suggested walkthrough
 
-1. **What is happening?** Open `/intelligence`. North Coast Hub usually leads; the breakdown shows why.
+1. **What is happening?** Open `/intelligence`. North Coast Hub usually leads. Read the everyday view first, then open "Show technical breakdown" to show the exact calculation.
 2. **Ask "what if?"** Move 20% of its visitors to a calm zone, then raise the share until the page warns.
 3. **Report a problem.** Sign in as the tourist and report overflowing bins at Candolim Beach.
 4. **Act on it.** As the authority, open `/command`, create a task for the report and assign Demo Field Crew (North). As that worker, open `/field`, start it and submit a photo. Approve it in Command and resolve the report.
