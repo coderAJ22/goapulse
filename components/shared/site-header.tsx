@@ -11,6 +11,7 @@ import {
   House,
   Menu,
   ShieldCheck,
+  ShieldUser,
   UserRound,
   X,
 } from "lucide-react";
@@ -24,6 +25,7 @@ const links = [
   ["/intelligence", "Intelligence", Brain],
   ["/command", "Command", ShieldCheck],
   ["/field", "Field", HardHat],
+  ["/admin", "Admin", ShieldUser],
 ] as const;
 
 export function SiteHeader({
