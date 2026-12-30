@@ -20,7 +20,9 @@ const GOA = "11111111-1111-1111-1111-111111111111";
 
 /** Loads seed.sql, adds the generated Goa data and accounts, then two weeks of readings. */
 export async function seedDemoData(sql: Sql, now: Date): Promise<void> {
-  await sql.exec(readFileSync(path.resolve("database/seed.sql"), "utf8"));
+  // The seed's times are relative to now(). Everything else uses `now`, so the seed has to as well.
+  const seed = readFileSync(path.resolve("database/seed.sql"), "utf8");
+  await sql.exec(seed.replaceAll("now()", `'${now.toISOString()}'::timestamptz`));
 
   const password = process.env.DEMO_PASSWORD?.trim() || DEMO_PASSWORD;
   for (const { n, email, fullName } of DEMO_ACCOUNTS) {

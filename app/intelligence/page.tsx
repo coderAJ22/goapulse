@@ -42,7 +42,7 @@ export default async function IntelligencePage() {
             Visitor flow{result.ok ? ` in ${result.data.destination.name}` : ""}
           </h1>
           <p className="max-w-2xl text-sm leading-6 text-[var(--muted-foreground)]">
-            See which zones are under pressure, where they are heading, and what happens if visitors are redirected.
+            See how busy each area feels, how that compares with usual, and where to go instead.
           </p>
           <AutoRefresh
             loadedAt={new Date().toISOString()}
@@ -52,6 +52,7 @@ export default async function IntelligencePage() {
         {result.ok ? (
           <IntelligenceDashboard
             entries={result.data.zones}
+            destinationName={result.data.destination.name}
             isDemo={result.data.is_demo}
             timeZone={result.data.destination.timezone}
             loadedAt={result.loadedAt}

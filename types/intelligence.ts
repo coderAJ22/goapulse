@@ -93,6 +93,36 @@ export interface ZoneOperations {
   facilities_impaired: number;
 }
 
+export interface PlainSignal {
+  key: PressureFactorBreakdown["key"];
+  label: string;
+  /** Null when the signal has no reading. */
+  text: string | null;
+}
+
+export interface UsualComparison {
+  text: string;
+  /** Current score minus the usual score. */
+  difference: number;
+  usual_score: number;
+  basis: "same_time_of_day" | "all_day";
+  readings_used: number;
+}
+
+/** Everyday wording for a zone's reading. Rule-based, and never an input to the score. */
+export interface ZonePlainLanguage {
+  headline: string;
+  analogy: string | null;
+  signals: PlainSignal[];
+  comparison: {
+    across_zones: string | null;
+    versus_usual: UsualComparison | null;
+  };
+  tip: string;
+  /** Data origin, confidence and limits. Show it wherever the wording is shown. */
+  basis: string;
+}
+
 export interface ZoneAnalysis {
   zone_id: string;
   slug: string;
@@ -119,6 +149,8 @@ export interface ZoneAnalysis {
   weather: WeatherAdvisory | null;
   /** Staff only. */
   operations?: ZoneOperations;
+  /** Added by the zones, outlook and pressure/[zoneId] endpoints. */
+  plain_language?: ZonePlainLanguage;
 }
 
 export interface SuitabilityBreakdown {

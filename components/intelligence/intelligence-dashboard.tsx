@@ -1,14 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { Minus, TrendingDown, TrendingUp } from "lucide-react";
+import { Car, Clock, Lightbulb, MapPin, Minus, TrendingDown, TrendingUp, Users, Wrench, TriangleAlert } from "lucide-react";
 import { DataSourceBadge } from "@/components/shared/data-source-badge";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/shared/ui/card";
+import { describeOutlook } from "@/lib/intelligence/plain-language";
 import { cn } from "@/lib/utils/cn";
-import type { TrendDirection, ZoneOutlookEntry } from "@/types/intelligence";
-import { OutlookChart } from "./outlook-chart";
+import type { PlainSignal, TrendDirection, ZoneAnalysis, ZoneOutlookEntry } from "@/types/intelligence";
 import { RedirectSimulator } from "./redirect-simulator";
+import { SeatRow } from "./seat-row";
+import { TechnicalBreakdown } from "./technical-breakdown";
 
 const TREND_ICONS: Record<TrendDirection, typeof Minus> = {
   rising: TrendingUp,
@@ -17,14 +19,43 @@ const TREND_ICONS: Record<TrendDirection, typeof Minus> = {
   unknown: Minus,
 };
 
+const SIGNAL_ICONS: Record<PlainSignal["key"], typeof Minus> = {
+  occupancy: Users,
+  traffic: Car,
+  facilities: Wrench,
+  incidents: TriangleAlert,
+};
+
+function describeAge(zone: ZoneAnalysis): string | null {
+  const minutes = zone.age_minutes;
+  if (minutes === null) return null;
+  if (minutes < 1) return "Reading from just now";
+  if (minutes < 60) return `Reading from ${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  return `Reading from about ${hours} ${hours === 1 ? "hour" : "hours"} ago`;
+}
+
+function Comparison({ icon: Icon, label, text }: { icon: typeof Minus; label: string; text: string }) {
+  return (
+    <div>
+      <dt className="flex items-center gap-2 text-xs font-medium text-[var(--muted-foreground)]">
+        <Icon aria-hidden className="h-4 w-4 shrink-0" />
+        {label}
+      </dt>
+      <dd className="mt-1 text-sm font-medium">{text}</dd>
+    </div>
+  );
+}
+
 interface IntelligenceDashboardProps {
   entries: ZoneOutlookEntry[];
+  destinationName: string;
   isDemo: boolean;
   timeZone: string;
   loadedAt: string;
 }
 
-export function IntelligenceDashboard({ entries, isDemo, timeZone, loadedAt }: IntelligenceDashboardProps) {
+export function IntelligenceDashboard({ entries, destinationName, isDemo, timeZone, loadedAt }: IntelligenceDashboardProps) {
   const [selectedId, setSelectedId] = useState(entries[0]?.zone.zone_id);
   const selected = entries.find((e) => e.zone.zone_id === selectedId) ?? entries[0];
 
@@ -33,25 +64,27 @@ export function IntelligenceDashboard({ entries, isDemo, timeZone, loadedAt }: I
       <Card className="p-5 text-sm text-[var(--muted-foreground)]">No active zones were found for this destination.</Card>
     );
   }
-  const { zone, outlook, history } = selected;
+  const { zone, outlook } = selected;
+  const plain = zone.plain_language;
+  const TrendIcon = TREND_ICONS[outlook.direction];
 
   return (
     <div className="space-y-6">
       {isDemo ? (
         <p className="rounded-lg border border-[#fde68a] bg-[#fffbeb] px-4 py-3 text-sm text-[#92400e]">
-          These readings are simulated for the demo. They are not live visitor counts.
+          These readings and comparisons are simulated for the demo. They are not live visitor counts.
         </p>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <section aria-labelledby="zones-heading" className="space-y-3">
           <h2 id="zones-heading" className="text-lg font-semibold">
-            Zones by pressure
+            Busiest to calmest
           </h2>
           <ul className="space-y-3">
             {entries.map((entry) => {
               const isSelected = entry.zone.zone_id === zone.zone_id;
-              const TrendIcon = TREND_ICONS[entry.outlook.direction];
+              const words = entry.zone.plain_language;
               return (
                 <li key={entry.zone.zone_id}>
                   <button
@@ -65,16 +98,18 @@ export function IntelligenceDashboard({ entries, isDemo, timeZone, loadedAt }: I
                   >
                     <span className="flex items-start justify-between gap-3">
                       <span className="text-sm font-semibold">{entry.zone.name}</span>
-                      {entry.zone.level !== null && entry.zone.score !== null ? (
-                        <StatusBadge level={entry.zone.level} score={entry.zone.score} />
+                      {entry.zone.level !== null ? (
+                        <StatusBadge level={entry.zone.level} />
                       ) : (
                         <span className="text-xs text-[var(--muted-foreground)]">No reading</span>
                       )}
                     </span>
-                    <span className="mt-2 flex items-start gap-2 text-sm text-[var(--muted-foreground)]">
-                      <TrendIcon aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
-                      <span>{entry.outlook.summary}</span>
-                    </span>
+                    {words?.analogy ? <span className="mt-1.5 block text-sm">{words.analogy}</span> : null}
+                    {words?.comparison.across_zones ? (
+                      <span className="mt-1 block text-sm text-[var(--muted-foreground)]">
+                        {words.comparison.across_zones}
+                      </span>
+                    ) : null}
                   </button>
                 </li>
               );
@@ -82,43 +117,66 @@ export function IntelligenceDashboard({ entries, isDemo, timeZone, loadedAt }: I
           </ul>
         </section>
 
-        <Card>
+        <Card className="self-start">
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle>{zone.name}</CardTitle>
               {zone.source ? <DataSourceBadge source={zone.source} confidence={zone.confidence} /> : null}
             </div>
-            <CardDescription>{outlook.summary}</CardDescription>
+            <CardDescription>{describeAge(zone) ?? "This zone has no reading yet."}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
-            {history.length > 0 ? (
-              <OutlookChart history={history} outlook={outlook} timeZone={timeZone} loadedAt={loadedAt} />
-            ) : null}
-            <p className="text-xs leading-5 text-[var(--muted-foreground)]">{outlook.caveat}</p>
+            {plain ? (
+              <>
+                <div>
+                  <p className="text-2xl font-semibold tracking-tight">{plain.analogy ?? plain.headline}</p>
+                  {plain.analogy ? <p className="mt-1 text-sm leading-6">{plain.headline}.</p> : null}
+                </div>
 
-            {zone.factors.length > 0 ? (
-              <div>
-                <h3 className="text-sm font-semibold">What makes up the score</h3>
-                <ul className="mt-3 space-y-3">
-                  {zone.factors.map((factor) => (
-                    <li key={factor.key} className="text-sm">
-                      <div className="flex justify-between gap-3">
-                        <span>{factor.label}</span>
-                        <span className="tabular-nums text-[var(--muted-foreground)]">
-                          {factor.contribution.toFixed(1)} of {Math.round(factor.weight * 100)} points
-                        </span>
-                      </div>
-                      <div aria-hidden className="mt-1.5 h-2 rounded-full bg-[var(--surface-muted)]">
-                        <div
-                          className="h-2 rounded-full bg-[var(--primary)]"
-                          style={{ width: `${Math.min(100, factor.normalizedValue * 100)}%` }}
-                        />
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+                <p className="flex gap-3 rounded-lg bg-[var(--surface-muted)] px-4 py-3 text-sm leading-6">
+                  <Lightbulb aria-hidden className="mt-1 h-4 w-4 shrink-0 text-[var(--primary)]" />
+                  <span>{plain.tip}</span>
+                </p>
+
+                <dl className="grid gap-4 sm:grid-cols-3">
+                  <Comparison
+                    icon={MapPin}
+                    label={`Across ${destinationName}`}
+                    text={plain.comparison.across_zones ?? "No other current zone to compare with"}
+                  />
+                  <Comparison
+                    icon={Clock}
+                    label="Compared with usual"
+                    text={plain.comparison.versus_usual?.text ?? "Not enough history yet"}
+                  />
+                  <Comparison icon={TrendIcon} label="Next few hours" text={describeOutlook(outlook)} />
+                </dl>
+
+                <div className="border-t border-[var(--border)] pt-5">
+                  <h3 className="text-sm font-semibold">What you would notice</h3>
+                  <ul className="mt-3 space-y-4">
+                    {plain.signals.map((signal) => {
+                      const Icon = SIGNAL_ICONS[signal.key];
+                      return (
+                        <li key={signal.key} className="flex gap-3 text-sm">
+                          <Icon aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-[var(--muted-foreground)]" />
+                          <div className="min-w-0 space-y-1.5">
+                            <p>
+                              <span className="font-medium">{signal.label}: </span>
+                              {signal.text ?? "no reading"}
+                            </p>
+                            {signal.key === "occupancy" ? <SeatRow ratio={zone.snapshot?.occupancy_ratio} /> : null}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+                <p className="text-xs leading-5 text-[var(--muted-foreground)]">{plain.basis}</p>
+              </>
             ) : null}
+
+            <TechnicalBreakdown entry={selected} timeZone={timeZone} loadedAt={loadedAt} />
           </CardContent>
         </Card>
       </div>

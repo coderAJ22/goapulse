@@ -2,6 +2,7 @@ import type {
   ConfidenceLevel,
   DataSourceType,
   Destination,
+  Facility,
   Incident,
   PressureSnapshot,
   RecommendationStatus,
@@ -19,8 +20,10 @@ import type {
   ZoneOutlookEntry,
 } from "@/types/intelligence";
 import { findPossibleDuplicateIncidents } from "../utils/incident-duplicates.ts";
+import { BUSY_SCORE, findAlternatives, type AlternativeMatch } from "./alternatives.ts";
 import { classifyIncident, prioritizeIncident } from "./incident-classifier.ts";
 import { buildOutlook } from "./outlook.ts";
+import { describeZone } from "./plain-language.ts";
 import { calculatePressureScore } from "./pressure-engine.ts";
 import {
   buildAuthorityRecommendations,
@@ -115,13 +118,52 @@ async function analyzeDestination(db: DbClient, destination: Destination, staff:
   return { analyses, facilities, prioritized, snapshots };
 }
 
+/** How far back "usual" looks. A whole week covers every weekday once. */
+const USUAL_DAYS = 7;
+
+/** Adds everyday wording to each zone. Scores and order stay as they are. */
+async function addPlainLanguage(
+  db: DbClient,
+  destination: Destination,
+  zones: ZoneAnalysis[],
+  facilities: Facility[],
+  now: Date
+): Promise<ZoneAnalysis[]> {
+  const [readings, places] = await Promise.all([
+    repo.getScoresBetween(db, destination.id, new Date(now.getTime() - USUAL_DAYS * 24 * HOUR), now),
+    repo.getPlaces(db, destination.id),
+  ]);
+  const bestAlternative = (zone: ZoneAnalysis): AlternativeMatch | null => {
+    if (zone.score === null || zone.score < BUSY_SCORE) return null;
+    // An old reading elsewhere is no basis for sending someone there.
+    const current = zones.filter((z) => z.freshness !== "stale");
+    return (
+      places
+        .filter((p) => p.zone_id === zone.zone_id)
+        .flatMap((p) => findAlternatives(p, places, current, facilities, { limit: 1 }))
+        .sort((a, b) => b.score - a.score || a.distance_km - b.distance_km)[0] ?? null
+    );
+  };
+  return zones.map((zone) => ({
+    ...zone,
+    plain_language: describeZone(zone, {
+      destination: destination.name,
+      timeZone: destination.timezone,
+      zones,
+      readings,
+      alternative: bestAlternative(zone),
+    }),
+  }));
+}
+
 export async function getZoneRankings(
   db: DbClient,
   options: { destination: string; zone?: string; staff: boolean; now?: Date }
 ): Promise<{ destination: DestinationSummary; zones: ZoneAnalysis[] }> {
   const now = options.now ?? new Date();
   const destination = await repo.getDestination(db, options.destination);
-  const { analyses } = await analyzeDestination(db, destination, options.staff, now);
+  const { analyses: ranked, facilities } = await analyzeDestination(db, destination, options.staff, now);
+  const analyses = await addPlainLanguage(db, destination, ranked, facilities, now);
   return {
     destination: summarize(destination),
     zones: options.zone ? [findZone(analyses, (z) => z.zone_id, options.zone)] : analyses,
@@ -145,7 +187,8 @@ export async function getOutlook(
 ): Promise<{ destination: DestinationSummary; is_demo: boolean; zones: ZoneOutlookEntry[] }> {
   const now = options.now ?? new Date();
   const destination = await repo.getDestination(db, options.destination);
-  const { analyses, snapshots } = await analyzeDestination(db, destination, options.staff, now);
+  const { analyses: ranked, facilities, snapshots } = await analyzeDestination(db, destination, options.staff, now);
+  const analyses = await addPlainLanguage(db, destination, ranked, facilities, now);
   const selected = options.zone ? [findZone(analyses, (z) => z.zone_id, options.zone)] : analyses;
   return {
     destination: summarize(destination),
@@ -181,10 +224,11 @@ export async function getZonePressure(
   const now = options.now ?? new Date();
   const zone = await repo.getZoneById(db, options.zoneId);
   const destination = await repo.getDestinationById(db, zone.destination_id);
-  const [{ analyses }, snapshots] = await Promise.all([
+  const [{ analyses: ranked, facilities }, snapshots] = await Promise.all([
     analyzeDestination(db, destination, options.staff, now),
     repo.getRecentSnapshots(db, [zone]),
   ]);
+  const analyses = await addPlainLanguage(db, destination, ranked, facilities, now);
   return {
     destination: summarize(destination),
     zone: findZone(analyses, (z) => z.zone_id, zone.id),
@@ -198,11 +242,20 @@ export async function getOverview(
 ) {
   const now = options.now ?? new Date();
   const destination = await repo.getDestination(db, options.destination);
-  const { analyses, facilities, prioritized } = await analyzeDestination(db, destination, options.staff, now);
+  const { analyses: ranked, facilities, prioritized } = await analyzeDestination(db, destination, options.staff, now);
+  const analyses = await addPlainLanguage(db, destination, ranked, facilities, now);
   const scored = analyses.filter((z) => z.score !== null);
   const brief = (zone: ZoneAnalysis | undefined) =>
     zone
-      ? { zone_id: zone.zone_id, slug: zone.slug, name: zone.name, score: zone.score, level: zone.level, trend: zone.trend }
+      ? {
+          zone_id: zone.zone_id,
+          slug: zone.slug,
+          name: zone.name,
+          score: zone.score,
+          level: zone.level,
+          trend: zone.trend,
+          plain_language: zone.plain_language,
+        }
       : null;
   const levels = { low: 0, moderate: 0, elevated: 0, high: 0, critical: 0 };
   for (const zone of scored) if (zone.level) levels[zone.level] += 1;

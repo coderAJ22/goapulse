@@ -113,18 +113,34 @@ export async function getRecentSnapshots(
   return new Map(zones.map((zone, index) => [zone.id, lists[index]]));
 }
 
-export async function getSnapshotsBetween(
+export function getSnapshotsBetween(db: DbClient, destinationId: string, from: Date, to: Date) {
+  return readSnapshotPages<PressureSnapshot>(db, "*", destinationId, from, to);
+}
+
+/** Scores only, for averages over many readings. */
+export function getScoresBetween(db: DbClient, destinationId: string, from: Date, to: Date) {
+  return readSnapshotPages<Pick<PressureSnapshot, "zone_id" | "recorded_at" | "pressure_score">>(
+    db,
+    "zone_id,recorded_at,pressure_score",
+    destinationId,
+    from,
+    to
+  );
+}
+
+async function readSnapshotPages<T>(
   db: DbClient,
+  columns: string,
   destinationId: string,
   from: Date,
   to: Date
-): Promise<PressureSnapshot[]> {
-  const rows: PressureSnapshot[] = [];
+): Promise<T[]> {
+  const rows: T[] = [];
   for (let page = 0; page < MAX_PAGES; page += 1) {
-    const batch = await read<PressureSnapshot[]>(
+    const batch = await read<T[]>(
       db
         .from("pressure_snapshots")
-        .select("*")
+        .select(columns)
         .eq("destination_id", destinationId)
         .is("place_id", null)
         .gte("recorded_at", from.toISOString())
