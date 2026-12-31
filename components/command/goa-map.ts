@@ -15,6 +15,17 @@ const towns = [
   [15.355, 73.633, "Arabian Sea"],
 ] as const;
 
+/**
+ * Use instead of map.remove(). Leaflet finishes a zoom animation on a 250 ms
+ * timer that remove() does not cancel, so leaving the page mid-zoom threw
+ * "Cannot read properties of undefined (reading '_leaflet_pos')".
+ */
+export function removeMap(map: L.Map) {
+  map.stop();
+  (map as L.Map & { _animatingZoom?: boolean })._animatingZoom = false;
+  map.remove();
+}
+
 export function drawCoast(map: L.Map) {
   const layer = L.imageOverlay(coast.src, extent, {
     pane: "tilePane",

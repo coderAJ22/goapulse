@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
-import { drawCoast } from "./goa-map";
+import { drawCoast, removeMap } from "./goa-map";
 import { LocateFixed } from "lucide-react";
 import "leaflet/dist/leaflet.css";
 import type { Destination, Facility, Incident, PressureSnapshot, Zone } from "@/types/database";
@@ -107,7 +107,7 @@ export function MapView({
     return () => {
       resize.disconnect();
       teardown?.();
-      map.remove();
+      removeMap(map);
       mapRef.current = null;
     };
   }, [regional]);

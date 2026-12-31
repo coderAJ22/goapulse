@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import L from "leaflet";
-import { drawCoast } from "@/components/command/goa-map";
+import { drawCoast, removeMap } from "@/components/command/goa-map";
 import "leaflet/dist/leaflet.css";
 import type { Facility, PressureLevel, PressureSnapshot, Zone } from "@/types/database";
 import { FACILITY_TYPE_LABEL, PLACE_CATEGORY_LABEL } from "./lib/category-map";
@@ -116,7 +116,7 @@ export function ExploreMap({
     return () => {
       map.off("zoomend", adjustTiles);
       clearCoast();
-      map.remove();
+      removeMap(map);
       mapRef.current = null;
       layerGroupRef.current = null;
     };
