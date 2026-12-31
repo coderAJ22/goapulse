@@ -1,25 +1,21 @@
-import { ModuleShell } from "@/components/shared/module-shell";
+import { isLocalDemoMode } from "@/lib/demo/local-store";
+import { requireAuth } from "@/lib/supabase/auth";
+import { requirePageAccess } from "@/lib/supabase/page-guard";
+import { Access } from "@/components/command/access";
+import { Field } from "@/components/field/field";
 
-export default function FieldPage() {
-  return (
-    <ModuleShell
-      activePath="/field"
-      title="PlacePulse Field"
-      subtitle="Mobile-first workspace for field workers to view assigned tasks, update operational status, and submit completion evidence."
-      owner="Member 3 — Command & Field"
-      branch="feat/command-field"
-      ownedPaths={[
-        "app/field/**",
-        "components/field/**",
-        "app/api/tasks/**",
-        "app/api/evidence/**",
-      ]}
-      nextSteps={[
-        "Mobile-friendly assigned task queue filtered by authenticated worker",
-        "One-tap status updates (accepted → in_progress → submitted)",
-        "Photo/note evidence upload to Supabase Storage (task-evidence bucket)",
-        "Clear offline/error states and large touch targets",
-      ]}
-    />
-  );
+export const dynamic = "force-dynamic";
+
+export const metadata = { title: "Field" };
+
+export default async function FieldPage() {
+  const profile = await requirePageAccess("/field", ["field_worker", "admin"]);
+  if (isLocalDemoMode()) {
+    return <Field name={profile.full_name || profile.email} localDemo />;
+  }
+  const auth = await requireAuth();
+  if (!auth.ok || !auth.profile || auth.role !== "field_worker") {
+    return <Access module="Field" status={auth.ok ? 403 : auth.response.status} />;
+  }
+  return <Field name={auth.profile.full_name || auth.profile.email} />;
 }

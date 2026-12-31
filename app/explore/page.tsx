@@ -1,26 +1,48 @@
-import { ModuleShell } from "@/components/shared/module-shell";
+import { SiteHeader } from "@/components/shared/site-header";
+import { CoastFooter } from "@/components/shared/coast-footer";
+import { ExploreDirectory } from "@/components/explore/explore-directory";
+import { AlternativesPanel } from "@/components/explore/alternatives-panel";
+import { enrichPlaces, loadExploreDataset } from "@/components/explore/lib/explore-api";
 
-export default function ExplorePage() {
+export const metadata = {
+  title: "Explore Goa",
+  description:
+    "Discover Goa beaches, heritage sites, facilities, zone pressure and quieter alternatives.",
+};
+export default async function ExplorePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; zone?: string }>;
+}) {
+  const [dataset, params] = await Promise.all([loadExploreDataset("goa"), searchParams]);
+  const places = enrichPlaces(dataset);
+  const query = typeof params.q === "string" ? params.q : "";
+  const region = dataset.zones.find((z) => z.slug === params.zone)?.id || "all";
   return (
-    <ModuleShell
-      activePath="/explore"
-      title="PlacePulse Explore"
-      subtitle="Tourist-facing discovery, interactive destination maps, quieter alternative recommendations, trip itineraries, and issue reporting."
-      owner="Member 1 — Explore"
-      branch="feat/explore"
-      ownedPaths={[
-        "app/explore/**",
-        "components/explore/**",
-        "app/api/itineraries/**",
-        "app/api/reports/**",
-      ]}
-      nextSteps={[
-        "Destination overview & place discovery list backed by /api/places",
-        "Client-side Leaflet + OpenStreetMap map with pressure legend",
-        "Place detail page with DataSourceBadge and quieter alternatives",
-        "Authenticated saved itinerary builder",
-        "Tourist issue reporting form persisting to incidents",
-      ]}
-    />
+    <div className="coastal">
+      <SiteHeader activePath="/explore" />
+      <main>
+        <ExploreDirectory
+          key={query + "-" + region}
+          query={query}
+          region={region}
+          places={places}
+          zones={dataset.zoneAnalyses}
+          provenance={dataset.provenance}
+        />
+        <div className="pp-wrap pp-more">
+          <AlternativesPanel
+            recommendations={dataset.recommendations
+              .filter((r) => r.target_audience === "tourist")
+              .slice(0, 6)}
+            allPlaces={places}
+            title="Quieter alternatives across Goa"
+          />
+        </div>
+      </main>
+      <CoastFooter />
+    </div>
   );
 }
+
+export const dynamic = "force-dynamic";

@@ -34,7 +34,7 @@ export function DataSourceBadge({
     >
       <span>{SOURCE_LABELS[source]}</span>
       {confidence ? (
-        <span className="opacity-75">· {confidence} conf.</span>
+        <span>· {confidence} conf.</span>
       ) : null}
     </span>
   );

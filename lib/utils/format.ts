@@ -10,6 +10,7 @@ export function formatTimestamp(isoString: string, locale = "en-IN"): string {
     return "Unknown time";
   }
   return new Intl.DateTimeFormat(locale, {
+    timeZone: "Asia/Kolkata",
     dateStyle: "medium",
     timeStyle: "short",
   }).format(date);

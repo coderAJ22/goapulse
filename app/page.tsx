@@ -1,142 +1,194 @@
+import Image from "next/image";
 import Link from "next/link";
-import { SiteHeader } from "@/components/shared/site-header";
-import { Badge } from "@/components/shared/ui/badge";
-import { Button } from "@/components/shared/ui/button";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/shared/ui/card";
-import { DataSourceBadge } from "@/components/shared/data-source-badge";
-import { StatusBadge } from "@/components/shared/status-badge";
-import { isSupabaseServerConfigured } from "@/lib/supabase/server";
+  Activity,
+  ArrowRight,
+  ArrowUpRight,
+  Brain,
+  Compass,
+  MapPin,
+  ShieldCheck,
+  Route,
+  Users,
+  TreePalm,
+  Waves,
+  HardHat,
+} from "lucide-react";
+import { SiteHeader } from "@/components/shared/site-header";
+import { GoaPulseLogo } from "@/components/shared/goa-pulse-logo";
+import { CoastHero } from "@/components/shared/coast-hero";
+import { CoastFooter } from "@/components/shared/coast-footer";
+import { CoastSearch } from "@/components/shared/coast-search";
+import { CoastMap } from "@/components/explore/coast-map";
+import { PlaceCard } from "@/components/explore/place-card";
+import { enrichPlaces, loadExploreDataset } from "@/components/explore/lib/explore-api";
 
-const MODULES = [
-  {
-    name: "PlacePulse Explore",
-    href: "/explore",
-    owner: "Member 1",
-    description:
-      "Tourist-facing discovery, interactive OpenStreetMap explorer, quieter alternatives, itinerary saving, and issue reporting.",
-  },
-  {
-    name: "PlacePulse Command",
-    href: "/command",
-    owner: "Member 3",
-    description:
-      "Authority dashboard for zone pressure monitoring, incident triage, task assignment, and analytics.",
-  },
-  {
-    name: "PlacePulse Field",
-    href: "/field",
-    owner: "Member 3",
-    description:
-      "Mobile-first interface for field workers to receive assignments, update progress, and upload completion evidence.",
-  },
-] as const;
+import cartography from "@/components/command/goa.webp";
+import { formatTimestamp } from "@/lib/utils/format";
 
-export default function HomePage() {
-  const supabaseReady = isSupabaseServerConfigured();
+export default async function HomePage() {
+  const data = await loadExploreDataset();
+  const places = enrichPlaces(data);
+  const zones = data.zoneAnalyses;
+  const highest = zones.find((z) => z.score !== null);
+  const lowest = [...zones].reverse().find((z) => z.score !== null);
+  const calmer = places.find((p) => p.zone_id === lowest?.zone_id);
 
+  const modules = [
+    {
+      title: "Explore",
+      photo: "/images/explore/benaulim-beach.jpg",
+      icon: Compass,
+      href: "/explore",
+      text: "Find beaches and landmarks, check conditions and plan your trip.",
+    },
+    {
+      title: "Intelligence",
+      photo: cartography.src,
+      icon: Brain,
+      href: "/intelligence",
+      text: "Compare pressure across Goa and see how visitor flow could change.",
+    },
+    {
+      title: "Command",
+      photo: "/images/explore/chapora-fort.jpg",
+      icon: ShieldCheck,
+      href: "/command",
+      text: "Review incidents, assign field teams and track their progress.",
+    },
+  ];
+  const highlights = ["agonda-beach", "fontainhas", "chapora-fort"]
+    .map((slug) => places.find((p) => p.slug === slug))
+    .filter((p) => !!p);
   return (
-    <div className="min-h-screen bg-[var(--background)]">
+    <div className="coastal">
       <SiteHeader />
-      <main className="mx-auto max-w-7xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
-        <section className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="primary">Foundation Ready</Badge>
-            <Badge variant="outline">Pilot: Goa</Badge>
-            <Badge variant={supabaseReady ? "primary" : "warning"}>
-              Supabase: {supabaseReady ? "Configured" : "Pending env vars"}
-            </Badge>
-          </div>
-          <div className="space-y-2">
-            <h1 className="text-3xl font-semibold tracking-tight text-[var(--foreground)]">
-              PlacePulse
-            </h1>
-            <p className="max-w-2xl text-sm leading-6 text-[var(--muted-foreground)]">
-              Experience the place. Understand the place. Improve the place. Shared
-              engineering foundation for tourists, destination authorities, and field
-              teams connected by one explainable Destination Flow Intelligence Engine.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <Button asChild>
-              <Link href="/explore">Open Explore Shell</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href="/command">Open Command Shell</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href="/field">Open Field Shell</Link>
-            </Button>
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/api/health">Check /api/health</Link>
-            </Button>
-          </div>
-        </section>
-
-        <section className="grid gap-4 md:grid-cols-3">
-          {MODULES.map((mod) => (
-            <Card key={mod.href} className="flex flex-col">
-              <CardHeader>
-                <div className="flex items-center justify-between gap-2">
-                  <CardTitle>{mod.name}</CardTitle>
-                  <Badge variant="outline">{mod.owner}</Badge>
+      <main>
+        <CoastHero
+          tag="Our first destination · Goa"
+          variant="home"
+          title={<GoaPulseLogo />}
+          subtitle="Plan a trip around Goa’s beaches and heritage sites with local guidance on crowds, facilities and the best times to visit."
+          aside={
+            <aside className="pp-status">
+              <div>
+                <h2>Goa at a glance</h2>
+                <small>{data.provenance.source === "demo" ? "Demo data" : "Zone data"}</small>
+              </div>
+              <div>
+                <Users />
+                <p>
+                  Highest pressure<strong>{highest?.name.split(" (")[0] || "No reading"}</strong>
+                </p>
+                <b data-pressure={highest?.level}>{highest?.score ?? "–"}</b>
+              </div>
+              <div>
+                <Waves />
+                <p>
+                  Lowest pressure<strong>{lowest?.name.split(" (")[0] || "No reading"}</strong>
+                </p>
+                <b data-pressure={lowest?.level}>{lowest?.score ?? "–"}</b>
+              </div>
+              <Link href="/intelligence">
+                Compare {zones.length} zones <ArrowRight size={17} />
+              </Link>
+            </aside>
+          }
+        >
+          <CoastSearch />
+        </CoastHero>
+        <div className="pp-wrap pp-lift">
+          <div className="pp-modules">
+            {modules.map(({ title, photo, icon: Icon, href, text }) => (
+              <Link key={title} href={href} className="pp-module">
+                <div className="pp-module-art">
+                  <Image src={photo} alt="" fill sizes="160px" unoptimized />
                 </div>
-                <CardDescription>{mod.description}</CardDescription>
-              </CardHeader>
-              <CardContent className="mt-auto">
-                <Button asChild variant="outline" size="sm">
-                  <Link href={mod.href}>View shell</Link>
-                </Button>
-              </CardContent>
-            </Card>
-          ))}
-        </section>
-
-        <section className="grid gap-4 md:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>PlacePulse Intelligence (Member 2)</CardTitle>
-              <CardDescription>
-                Shared scoring engine at{" "}
-                <code className="text-xs text-[var(--foreground)]">
-                  lib/intelligence/pressure-engine.ts
-                </code>
-                . Deterministic numeric scoring stays strictly separated from
-                AI-generated text summaries.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-wrap items-center gap-2">
-              <StatusBadge level="low" score={26} />
-              <StatusBadge level="moderate" score={44} />
-              <StatusBadge level="elevated" score={62} />
-              <StatusBadge level="high" score={78} />
-              <StatusBadge level="critical" score={91} />
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Shared Documentation & Data Honesty</CardTitle>
-              <CardDescription>
-                Read <code className="text-xs text-[var(--foreground)]">AGENTS.md</code>{" "}
-                and <code className="text-xs text-[var(--foreground)]">docs/</code>{" "}
-                before starting feature branches. Always label provenance and
-                confidence.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-wrap items-center gap-2">
-              <DataSourceBadge source="demo" confidence="low" />
-              <DataSourceBadge source="computed" confidence="medium" />
-              <DataSourceBadge source="sensor" confidence="high" />
-            </CardContent>
-          </Card>
-        </section>
+                <div>
+                  <h2>
+                    <i>
+                      <Icon size={20} />
+                    </i>
+                    PlacePulse {title}
+                  </h2>
+                  <p>{text}</p>
+                </div>
+                <span className="pp-arrow">
+                  <ArrowRight size={19} />
+                </span>
+              </Link>
+            ))}
+          </div>
+          <section className="pp-pulse">
+            <div>
+              <div className="pp-eyebrow">
+                <Activity /> Destination intelligence
+              </div>
+              <h2>
+                Where is it quieter
+                <br /> in <em>Goa?</em>
+              </h2>
+              <p>
+                Each zone gets a pressure score out of 100 based on crowds, traffic, facilities and
+                reported issues. A lower score suggests a quieter visit.
+              </p>
+              <Link className="pp-cta" href="/intelligence">
+                Understand the scores <ArrowRight size={17} />
+              </Link>
+            </div>
+            <CoastMap places={places} zones={zones} initialHeat />
+            <div className="pp-zones">
+              <div>
+                <h3>Zone pressure</h3>
+                <small>{data.provenance.source === "demo" ? "Simulated" : "Latest"}</small>
+              </div>
+              {zones.map((z) => (
+                <Link href={"/explore?zone=" + z.slug} key={z.zone_id} data-pressure={z.level}>
+                  <span>{z.name.split(" (")[0]}</span>
+                  <b>{z.score ?? "–"}</b>
+                  <i style={{ width: (z.score || 0) + "%" }} />
+                </Link>
+              ))}
+              <small>
+                Updated {formatTimestamp(data.provenance.fetchedAt)} IST ·{" "}
+                {data.provenance.confidence} confidence
+              </small>
+            </div>
+          </section>
+          <section className="pp-picks">
+            <div className="pp-split">
+              <div>
+                <span className="pp-eyebrow">
+                  <TreePalm size={19} /> On the coast
+                </span>
+                <h2>Discover Goa</h2>
+              </div>
+              <Link href="/explore">
+                All places <ArrowRight size={17} />
+              </Link>
+            </div>
+            <div className="pp-three">
+              {(highlights.length === 3 ? highlights : places.slice(0, 3)).map((p) => (
+                <PlaceCard place={p} key={p.id} compact />
+              ))}
+            </div>
+          </section>
+          <div className="pp-quick">
+            <Link href="/explore/planner">
+              <Route /> Plan your trip <ArrowUpRight />
+            </Link>
+            <Link href={calmer ? "/explore/places/" + calmer.slug : "/explore/map"}>
+              <MapPin /> {calmer ? "Visit " + calmer.name : "Open map"} <ArrowUpRight />
+            </Link>
+            <Link href={"/field"}>
+              <HardHat /> Field assignments <ArrowUpRight />
+            </Link>
+          </div>
+        </div>
       </main>
+      <CoastFooter />
     </div>
   );
 }
+
+export const dynamic = "force-dynamic";
