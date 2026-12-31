@@ -192,6 +192,9 @@ export function Overview({
                       <MapPin size={14} />
                       {area || place?.name || label(zone.zone_type)}
                     </span>
+                    <span className="ops-place">
+                      {intel?.briefing?.zones.find((b) => b.zone_id === zone.id)?.headline}
+                    </span>
                     <span className="ops-zone-foot">
                       <span className="ops-figure">
                         {snapshot?.pressure_score ?? "—"}

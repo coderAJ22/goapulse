@@ -4,7 +4,6 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
-  Brain,
   ChevronDown,
   Compass,
   HardHat,
@@ -23,7 +22,6 @@ import type { UserRole } from "@/types/database";
 const ALL_LINKS = [
   { href: "/", label: "Home", Icon: House, roles: null },
   { href: "/explore", label: "Explore", Icon: Compass, roles: null },
-  { href: "/intelligence", label: "Intelligence", Icon: Brain, roles: ["authority", "admin"] },
   { href: "/command", label: "Command", Icon: ShieldCheck, roles: ["authority", "admin"] },
   { href: "/field", label: "Field", Icon: HardHat, roles: ["field_worker", "admin"] },
   { href: "/admin", label: "Admin", Icon: ShieldUser, roles: ["admin"] },

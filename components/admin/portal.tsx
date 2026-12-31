@@ -215,12 +215,6 @@ function Health({ data }: { data: Snapshot }) {
       Icon: MapPin,
     },
     {
-      name: "Intelligence",
-      href: "/intelligence",
-      summary: "Inspect zone pressure, alternative places and recommendations",
-      Icon: Activity,
-    },
-    {
       name: "Command Centre",
       href: "/command",
       summary: "Manage incidents and review field evidence",

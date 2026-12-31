@@ -64,7 +64,13 @@ Moves a share of one zone's visitors to another and rescores both. Incidents, fa
 
 ## Page
 
-`/intelligence` shows zone scores, the outlook, the score breakdown and the simulator. It needs no sign-in and never requests staff data. It is not in the shared navigation, which Member 4 owns.
+There is no separate Intelligence page; `/intelligence` redirects to Command. Intelligence shows up where people work:
+
+- **Command:** "What to do now" on the overview, priorities and suggested responses on incidents, pre-filled task forms, zone conditions on tasks and the map, and the outlook and redirect simulator under Analytics.
+- **Field:** current conditions on each assignment, with a message to tell visitors.
+- **Explore:** "Before you go" on each place page.
+
+All of it reads `GET /api/intelligence/briefing?destination=` (rules in `briefing.ts`, no AI). Visitors get zone wording only; signed-in staff also get actions. The walkthrough below predates this change where it mentions the page.
 
 ## Demo
 

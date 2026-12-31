@@ -6,7 +6,7 @@ export const PAGES = {
   planner: { name: "Trip Planner", href: "/explore/planner", help: "Pick interests and pace, generate a route, then save it." },
   report: { name: "Report an issue", href: "/explore/report", help: "Report litter, parking, safety or a broken facility: choose the area and nearest place, describe it, send. Sending needs sign-in." },
   trips: { name: "My Trips", href: "/explore/trips", help: "Saved places, saved routes and the status of your reports." },
-  intelligence: { name: "Intelligence", href: "/intelligence", help: "How busy each area is, the next few hours, and where to send visitors instead." },
+  intelligence: { name: "Crowd map", href: "/explore/map", help: "How busy each area is right now, with calmer picks to go to instead." },
   command: { name: "Command", href: "/command", help: "Staff workspace for incidents and tasks. Needs an authority account." },
   field: { name: "Field", href: "/field", help: "Assignments for field workers. Needs a field worker account." },
   admin: { name: "Admin", href: "/admin", help: "Manage access, destinations and records. Needs an administrator account." },

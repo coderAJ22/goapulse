@@ -6,6 +6,7 @@ import { Card } from "@/components/shared/ui/card";
 import { isOpen, type Intelligence, type Operations } from "@/components/command/data";
 import { label, Filter, Empty } from "@/components/command/ui";
 import { StatusBadge } from "@/components/shared/status-badge";
+import { ZonePulse } from "@/components/intelligence/zone-briefing";
 
 const MapView = dynamic(() => import("@/components/command/map").then((m) => m.MapView), {
   ssr: false,
@@ -147,14 +148,21 @@ export function Monitor({
           <div>
             {layers.zones.map((z) => {
               const s = intel?.readings.find((r) => r.zone_id === z.id)?.snapshot;
+              const brief = intel?.briefing?.zones.find((b) => b.zone_id === z.id);
               return (
                 <button
                   key={z.id}
-                  className="flex w-full items-center justify-between gap-2 rounded-md p-2 text-left hover:bg-surface-muted"
+                  className="block w-full space-y-1 rounded-md p-2 text-left hover:bg-surface-muted"
                   onClick={() => onZone(z.id)}
                 >
-                  {z.name}{" "}
-                  {s ? <StatusBadge level={s.pressure_level} score={s.pressure_score} /> : "—"}
+                  <span className="font-medium">{z.name}</span>
+                  {brief ? (
+                    <ZonePulse brief={brief} />
+                  ) : s ? (
+                    <StatusBadge level={s.pressure_level} score={s.pressure_score} />
+                  ) : (
+                    " —"
+                  )}
                 </button>
               );
             })}

@@ -16,17 +16,22 @@ import {
   State,
 } from "@/components/command/ui";
 import { LocationLink, Photo } from "@/components/command/evidence";
-import { isOpen, zoneName, type Operations } from "@/components/command/data";
+import { briefFor, isOpen, zoneName, type Intelligence, type Operations } from "@/components/command/data";
+import type { Dispatch } from "@/components/command/intelligence";
+import { VisitorMessage, ZonePulse } from "@/components/intelligence/zone-briefing";
 import { categories, incidentStatuses, severities } from "@/app/api/tasks/_lib/workflow";
 import type { Incident, IncidentUpdate } from "@/types/database";
 
-type Props = { data: Operations; onIncident: (id: string) => void };
+type Props = { data: Operations; onIncident: (id: string) => void; intel?: Intelligence };
+const actionFor = (intel: Intelligence | undefined, id: string) =>
+  intel?.briefing?.actions.find((a) => a.incident_id === id);
 
 export function IncidentTable({
   data,
   items,
   onIncident,
   compact = false,
+  intel,
 }: Props & { items: Incident[]; compact?: boolean }) {
   if (!items.length) return <Empty>No matching incidents.</Empty>;
   return (
@@ -60,6 +65,11 @@ export function IncidentTable({
                     {zoneName(data.zones, i.zone_id)}
                   </div>
                 )}
+                {actionFor(intel, i.id) && (
+                  <p className="text-xs font-medium">
+                    Priority {actionFor(intel, i.id)!.priority_score}/100 · {actionFor(intel, i.id)!.why.join(" · ")}
+                  </p>
+                )}
                 <Source item={i} />
               </td>
               {!compact && (
@@ -82,13 +92,13 @@ export function IncidentTable({
   );
 }
 
-export function Incidents({ data, onIncident }: Props) {
+export function Incidents({ data, onIncident, intel }: Props) {
   const [q, search] = useState(""),
     [zone, setZone] = useState(""),
     [category, setCategory] = useState("");
   const [severity, setSeverity] = useState(""),
     [status, setStatus] = useState("");
-  const matches = data.incidents.filter(
+  const found = data.incidents.filter(
     (i) =>
       (!severity || i.severity === severity) &&
       (!zone || i.zone_id === zone) &&
@@ -98,6 +108,10 @@ export function Incidents({ data, onIncident }: Props) {
         .join(" ")
         .toLowerCase()
         .includes(q.toLowerCase().trim()),
+  );
+  // Most urgent first. Closed reports keep their order at the end.
+  const matches = [...found].sort(
+    (a, b) => (actionFor(intel, b.id)?.priority_score ?? -1) - (actionFor(intel, a.id)?.priority_score ?? -1),
   );
   return (
     <Card className="overflow-hidden">
@@ -113,7 +127,7 @@ export function Incidents({ data, onIncident }: Props) {
           change={setStatus}
         />
       </div>
-      <IncidentTable data={data} items={matches} onIncident={onIncident} />
+      <IncidentTable data={data} items={matches} onIncident={onIncident} intel={intel} />
     </Card>
   );
 }
@@ -124,10 +138,12 @@ export function IncidentDetail({
   dispatch,
   onTask,
   refresh,
+  intel,
 }: {
   data: Operations;
+  intel?: Intelligence;
   id: string;
-  dispatch: (incident: Incident) => void;
+  dispatch: Dispatch;
   onTask: (id: string) => void;
   refresh: () => void;
 }) {
@@ -145,6 +161,8 @@ export function IncidentDetail({
     return detail.error ? <Notice error={detail.error} retry={reload} /> : <p>Loading incident…</p>;
   const { incident: i, updates } = detail.data;
   const place = data.places.find((p) => p.id === i.place_id);
+
+  const action = actionFor(intel, id);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -180,11 +198,27 @@ export function IncidentDetail({
         )}
         {i.photo_url && <Photo bucket="incident-photos" path={i.photo_url} />}
       </div>
+      {isOpen(i) && (
+        <div className="space-y-3">
+          <ZonePulse brief={briefFor(intel, i.zone_id)} showName />
+          {action && (
+            <>
+              <h3 className="font-semibold">Suggested response · priority {action.priority_score}/100</h3>
+              <ol className="list-decimal space-y-1 pl-5">
+                {action.steps.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+              <VisitorMessage key={action.key} text={action.visitor_message} />
+            </>
+          )}
+        </div>
+      )}
       <div className="space-y-2 border-y py-4">
         <div className="flex items-center justify-between">
           <h3 className="font-semibold">Linked tasks · {tasks.length}</h3>
           {isOpen(i) && (
-            <Button onClick={() => dispatch(i)}>
+            <Button onClick={() => dispatch(i, undefined, i.zone_id, action)}>
               <UserPlus size={16} />
               Assign task
             </Button>

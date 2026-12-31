@@ -11,6 +11,7 @@ import type {
   Zone,
 } from "@/types/database";
 import { createClient } from "@/lib/supabase/client";
+import type { Briefing } from "@/types/intelligence";
 import { allPages, api } from "@/components/command/client";
 
 export type TaskDetail = {
@@ -126,7 +127,13 @@ export type Intelligence = {
   points: Point[];
   demo: boolean;
   stored: boolean;
+  /** Actions and everyday wording. Absent if the service could not be reached. */
+  briefing?: Briefing;
 };
+
+export function briefFor(intel: Intelligence | undefined, zoneId: string) {
+  return intel?.briefing?.zones.find((z) => z.zone_id === zoneId);
+}
 
 // Prefer the Intelligence service. If it is absent, display stored outputs verbatim.
 // Never fill gaps with newly calculated scores or locally generated advice.
@@ -140,6 +147,7 @@ export async function loadIntelligence(
     api<{ recommendations: Suggestion[] }>(
       "/api/intelligence/recommendations" + query + "&audience=" + audience,
     );
+  const briefingRequest = api<Briefing>("/api/intelligence/briefing" + query).catch(() => undefined);
   const [ranking, authority, tourist, trends] = await Promise.allSettled([
     api<{ zones: Reading[] }>("/api/intelligence/zones" + query),
     recommendations("authority"),
@@ -159,6 +167,7 @@ export async function loadIntelligence(
       points: trends.status === "fulfilled" ? trends.value.points : [],
       demo: true,
       stored: false,
+      briefing: await briefingRequest,
     };
   }
 
@@ -220,6 +229,7 @@ export async function loadIntelligence(
     readings,
     suggestions,
     stored,
+    briefing: await briefingRequest,
     points: trends.status === "fulfilled" ? trends.value.points : [...times.values()],
     demo: trends.status === "fulfilled" ? trends.value.is_demo : snapshots.some((s) => s.is_demo),
   };

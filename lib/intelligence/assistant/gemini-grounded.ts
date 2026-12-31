@@ -99,7 +99,7 @@ export async function* answerWithGroundedGemini(options: {
   const usedWeb = Boolean(candidate?.groundingMetadata?.webSearchQueries?.length);
   const lastQuestion = options.messages.at(-1)?.content ?? "";
   const matchedPage = pageFor(lastQuestion.toLowerCase());
-  const publicOnly = matchedPage && !["admin", "command", "field", "intelligence"].includes(matchedPage);
+  const publicOnly = matchedPage && !["admin", "command", "field"].includes(matchedPage);
   const pages: AssistantPlaceLink[] = publicOnly ? [pageLink(matchedPage)] : [];
 
   yield { type: "text", text: safeText };

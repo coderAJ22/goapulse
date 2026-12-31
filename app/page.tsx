@@ -4,7 +4,6 @@ import {
   Activity,
   ArrowRight,
   ArrowUpRight,
-  Brain,
   Compass,
   MapPin,
   ShieldCheck,
@@ -43,11 +42,11 @@ export default async function HomePage() {
       text: "Find beaches and landmarks, check conditions and plan your trip.",
     },
     {
-      title: "Intelligence",
+      title: "Field",
       photo: cartography.src,
-      icon: Brain,
-      href: "/intelligence",
-      text: "Compare pressure across Goa and see how visitor flow could change.",
+      icon: HardHat,
+      href: "/field",
+      text: "See your assignments, local conditions and what to tell visitors.",
     },
     {
       title: "Command",
@@ -89,7 +88,7 @@ export default async function HomePage() {
                 </p>
                 <b data-pressure={lowest?.level}>{lowest?.score ?? "–"}</b>
               </div>
-              <Link href="/intelligence">
+              <Link href="/explore/map">
                 Compare {zones.length} zones <ArrowRight size={17} />
               </Link>
             </aside>
@@ -122,7 +121,7 @@ export default async function HomePage() {
           <section className="pp-pulse">
             <div>
               <div className="pp-eyebrow">
-                <Activity /> Destination intelligence
+                <Activity /> Right now
               </div>
               <h2>
                 Where is it quieter
@@ -132,8 +131,8 @@ export default async function HomePage() {
                 Each zone gets a pressure score out of 100 based on crowds, traffic, facilities and
                 reported issues. A lower score suggests a quieter visit.
               </p>
-              <Link className="pp-cta" href="/intelligence">
-                Understand the scores <ArrowRight size={17} />
+              <Link className="pp-cta" href="/explore/map">
+                See the crowd map <ArrowRight size={17} />
               </Link>
             </div>
             <CoastMap places={places} zones={zones} initialHeat />

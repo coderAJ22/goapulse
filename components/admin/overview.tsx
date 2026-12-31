@@ -267,8 +267,8 @@ export function Overview({
           <div className="ad-dest-body">
             <div className="ad-between">
               <h2>Zone overview</h2>
-              <Link className="ad-action" href="/intelligence">
-                Insights <ArrowUpRight size={15} />
+              <Link className="ad-action" href="/command">
+                Act on this <ArrowUpRight size={15} />
               </Link>
             </div>
             {zones.map((z) => {

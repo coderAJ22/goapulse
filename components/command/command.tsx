@@ -9,7 +9,6 @@ import {
   CircleHelp,
   ChevronRight,
   PanelLeft,
-  Activity,
   ChartNoAxesCombined,
   ClipboardList,
   LayoutDashboard,
@@ -35,16 +34,16 @@ import {
 import { Drawer, Empty, Notice } from "@/components/command/ui";
 import { Overview } from "@/components/command/overview";
 import { Monitor } from "@/components/command/monitor";
-import { IntelligenceCentre, ZoneDetail } from "@/components/command/intelligence";
+import { ActionPlan, PlanAhead, ZoneDetail, type Dispatch } from "@/components/command/intelligence";
 import { Incidents, IncidentDetail } from "@/components/command/incidents";
 import { Tasks, CreateTask, TaskReview } from "@/components/command/tasks";
 import { Analytics } from "@/components/command/analytics";
 import type { Destination, Incident } from "@/types/database";
+import type { BriefingAction } from "@/types/intelligence";
 
 const tabs = [
   ["Overview", LayoutDashboard],
   ["Map", Map],
-  ["Intelligence", Activity],
   ["Incidents", Siren],
   ["Tasks", ClipboardList],
   ["Analytics", ChartNoAxesCombined],
@@ -52,11 +51,10 @@ const tabs = [
 export type Tab = (typeof tabs)[number][0];
 type Panel =
   | { kind: "zone" | "incident" | "task"; id: string }
-  | { kind: "new"; incident?: Incident; suggestion?: Suggestion; zoneId?: string };
+  | { kind: "new"; incident?: Incident; suggestion?: Suggestion; zoneId?: string; action?: BriefingAction };
 const titles = {
   Overview: "Operations overview",
   Map: "Destination monitoring",
-  Intelligence: "Intelligence centre",
   Incidents: "Incident management",
   Tasks: "Field tasks",
   Analytics: "Operational analytics",
@@ -152,8 +150,8 @@ function Workspace({
   const onZone = (id: string) => open({ kind: "zone", id });
   const onIncident = (id: string) => open({ kind: "incident", id });
   const onTask = (id: string) => open({ kind: "task", id });
-  const dispatch = (incident?: Incident, suggestion?: Suggestion, zoneId?: string) =>
-    open({ kind: "new", incident, suggestion, zoneId });
+  const dispatch: Dispatch = (incident, suggestion, zoneId, action) =>
+    open({ kind: "new", incident, suggestion, zoneId, action });
   const demo =
     destination.is_demo ||
     data?.incidents.some((i) => i.is_demo) ||
@@ -239,7 +237,7 @@ function Workspace({
           })}
         </span>
       )}
-      {intel.data?.stored && ["Map", "Overview", "Intelligence", "Analytics"].includes(tab) && (
+      {intel.data?.stored && ["Map", "Overview", "Analytics"].includes(tab) && (
         <span>Using stored intelligence</span>
       )}
     </div>
@@ -378,10 +376,10 @@ function Workspace({
             <Button
               onClick={() => {
                 setGuide(false);
-                navigate("Intelligence");
+                navigate("Map");
               }}
             >
-              View intelligence
+              See zones on the map
               <ChevronRight size={16} />
             </Button>
           </Drawer>
@@ -400,6 +398,11 @@ function Workspace({
         {data && (
           <>
             {tab === "Overview" && (
+              <div className="ops-plan">
+                <ActionPlan {...{ data, dispatch, onTask }} intel={intel.data} />
+              </div>
+            )}
+            {tab === "Overview" && (
               <Overview
                 {...{ data, onIncident, onTask, onZone }}
                 banner={banner}
@@ -410,12 +413,14 @@ function Workspace({
             {!overview && (
               <div className="ops-content">
                 {tab === "Map" && <Monitor {...{ data, onZone, onIncident }} intel={intel.data} />}
-                {tab === "Intelligence" && (
-                  <IntelligenceCentre {...{ data, dispatch, onZone }} intel={intel.data} />
+                {tab === "Incidents" && <Incidents data={data} onIncident={onIncident} intel={intel.data} />}
+                {tab === "Tasks" && <Tasks data={data} onTask={onTask} intel={intel.data} />}
+                {tab === "Analytics" && (
+                  <>
+                    <PlanAhead {...{ data, onZone }} intel={intel.data} />
+                    <Analytics data={data} intel={intel.data} />
+                  </>
                 )}
-                {tab === "Incidents" && <Incidents data={data} onIncident={onIncident} />}
-                {tab === "Tasks" && <Tasks data={data} onTask={onTask} />}
-                {tab === "Analytics" && <Analytics data={data} intel={intel.data} />}
               </div>
             )}
             {panel && (
@@ -426,17 +431,17 @@ function Workspace({
               >
                 {panel.kind === "zone" && (
                   <ZoneDetail
-                    {...{ data, dispatch, onIncident }}
+                    {...{ data, dispatch, onIncident, onTask }}
                     intel={intel.data}
                     id={panel.id}
                   />
                 )}
                 {panel.kind === "incident" && (
-                  <IncidentDetail {...{ data, dispatch, onTask, refresh }} id={panel.id} />
+                  <IncidentDetail {...{ data, dispatch, onTask, refresh }} intel={intel.data} id={panel.id} />
                 )}
-                {panel.kind === "new" && <CreateTask {...panel} data={data} saved={saved} />}
+                {panel.kind === "new" && <CreateTask {...panel} data={data} intel={intel.data} saved={saved} />}
                 {panel.kind === "task" && (
-                  <TaskReview {...{ data, refresh, onIncident }} id={panel.id} />
+                  <TaskReview {...{ data, refresh, onIncident }} intel={intel.data} id={panel.id} />
                 )}
               </Drawer>
             )}

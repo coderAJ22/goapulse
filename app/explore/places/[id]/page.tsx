@@ -23,6 +23,7 @@ import {
   CardTitle,
 } from "@/components/shared/ui/card";
 import { AlternativesPanel } from "@/components/explore/alternatives-panel";
+import { BeforeYouGo } from "@/components/intelligence/before-you-go";
 import { ExploreMapWrapper } from "@/components/explore/explore-map-wrapper";
 import { ExploreSubnav } from "@/components/explore/explore-subnav";
 import { FacilityList } from "@/components/explore/facility-list";
@@ -211,6 +212,8 @@ export default async function PlaceDetailPage({ params }: PlaceDetailPageProps) 
           </section>
         ) : null}
 
+        <BeforeYouGo zoneId={place.zone_id} />
+
         {/* Pressure + Alternatives */}
         <section className="grid gap-6 lg:grid-cols-2">
           <PressurePanel
@@ -223,7 +226,7 @@ export default async function PlaceDetailPage({ params }: PlaceDetailPageProps) 
               <AlternativesPanel
                 recommendations={place.recommendations}
                 allPlaces={enriched}
-                title="Intelligence recommendations for this location"
+                title="Calmer options and best times"
               />
             ) : (
               <Card>

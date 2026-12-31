@@ -152,6 +152,54 @@ export interface ZoneAnalysis {
   operations?: ZoneOperations;
 }
 
+/** Everything a person needs to know about a zone, in everyday words. */
+export interface ZoneBrief {
+  zone_id: string;
+  name: string;
+  score: number | null;
+  level: PressureLevel | null;
+  stale: boolean;
+  is_demo: boolean;
+  recorded_at: string | null;
+  headline: string;
+  why: Array<{ label: string; text: string }>;
+  comparison: string[];
+  outlook: string;
+  outlook_direction: TrendDirection;
+  rising_to: PressureLevel | null;
+  visitor_tip: string;
+  facility_notices: string[];
+  basis: string;
+}
+
+export type ActionKind = "incident" | "facility" | "crowd" | "traffic" | "prepare" | "weather";
+
+/** A suggested piece of work. A person decides whether to dispatch it. */
+export interface BriefingAction {
+  key: string;
+  kind: ActionKind;
+  zone_id: string;
+  title: string;
+  why: string[];
+  steps: string[];
+  visitor_message: string;
+  priority: TaskPriority;
+  priority_score: number;
+  incident_id: string | null;
+  facility_id: string | null;
+  /** Set when an open task already covers it. */
+  task_id: string | null;
+}
+
+export interface Briefing {
+  destination_id: string;
+  generated_at: string;
+  is_demo: boolean;
+  zones: ZoneBrief[];
+  /** Empty for visitors. */
+  actions: BriefingAction[];
+}
+
 export interface SuitabilityBreakdown {
   pressure_relief: number;
   similarity: number;

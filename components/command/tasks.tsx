@@ -7,7 +7,9 @@ import { Badge } from "@/components/shared/ui/badge";
 import { formatTimestamp } from "@/lib/utils/format";
 import { api, control, useAction } from "@/components/command/client";
 import {
+  briefFor,
   isOpen,
+  type Intelligence,
   type Operations,
   type Suggestion,
   workerName,
@@ -15,6 +17,10 @@ import {
 } from "@/components/command/data";
 import { Empty, Filter, head, label, Notice, row, SearchBox, State } from "@/components/command/ui";
 import { EvidenceItem, TaskLocation, useTask } from "@/components/command/evidence";
+import { ZonePulse } from "@/components/intelligence/zone-briefing";
+import { StatusBadge } from "@/components/shared/status-badge";
+import { actionInstructions } from "@/lib/intelligence/briefing";
+import type { BriefingAction } from "@/types/intelligence";
 import {
   currentEvidence,
   evidenceAllows,
@@ -23,7 +29,15 @@ import {
 } from "@/app/api/tasks/_lib/workflow";
 import type { Incident, Task, TaskStatus } from "@/types/database";
 
-export function Tasks({ data, onTask }: { data: Operations; onTask: (id: string) => void }) {
+export function Tasks({
+  data,
+  onTask,
+  intel,
+}: {
+  data: Operations;
+  onTask: (id: string) => void;
+  intel?: Intelligence;
+}) {
   const [q, search] = useState(""),
     [status, setStatus] = useState(""),
     [zone, setZone] = useState(""),
@@ -57,6 +71,7 @@ export function Tasks({ data, onTask }: { data: Operations; onTask: (id: string)
                 <th>Assigned to</th>
                 <th>Priority</th>
                 <th>Due</th>
+                <th>Zone now</th>
                 <th>Status</th>
               </tr>
             </thead>
@@ -82,6 +97,16 @@ export function Tasks({ data, onTask }: { data: Operations; onTask: (id: string)
                   <td data-field="Due" className="text-xs">
                     {t.due_at ? formatTimestamp(t.due_at) : "—"}
                   </td>
+                  <td data-field="Zone now">
+                    {briefFor(intel, t.zone_id)?.level ? (
+                      <StatusBadge
+                        level={briefFor(intel, t.zone_id)!.level!}
+                        score={briefFor(intel, t.zone_id)!.score!}
+                      />
+                    ) : (
+                      "—"
+                    )}
+                  </td>
                   <td data-field="Status">
                     <State value={t.status} />
                   </td>
@@ -101,8 +126,12 @@ export function CreateTask({
   incident,
   suggestion,
   zoneId,
+  action,
+  intel,
 }: {
   data: Operations;
+  action?: BriefingAction;
+  intel?: Intelligence;
   saved: (text: string) => void;
   incident?: Incident;
   suggestion?: Suggestion;
@@ -110,7 +139,10 @@ export function CreateTask({
 }) {
   const [zone, setZone] = useState(incident?.zone_id || suggestion?.zone_id || zoneId || "");
   const { busy, error, run } = useAction();
-  const locked = !!(incident || suggestion);
+  const locked = !!(incident || suggestion || action);
+  const [chosen, choose] = useState(action?.key ?? "");
+  const options = intel?.briefing?.actions.filter((a) => a.zone_id === zone && !a.task_id) ?? [];
+  const plan = chosen === action?.key ? action : options.find((a) => a.key === chosen);
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
@@ -157,13 +189,26 @@ export function CreateTask({
           ))}
         </select>
       </label>
+      {!action && !incident && !suggestion && options.length > 0 && (
+        <label>
+          Start from a suggestion
+          <select className={control} value={plan?.key ?? ""} onChange={(e) => choose(e.target.value)}>
+            <option value="">Write my own</option>
+            {options.map((a) => (
+              <option key={a.key} value={a.key}>
+                {a.title}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label>
         Linked incident
         <select
-          key={zone}
+          key={zone + chosen}
           className={control}
           name="incident"
-          defaultValue={incident?.id || ""}
+          defaultValue={incident?.id || plan?.incident_id || ""}
           disabled={!!incident || !zone}
         >
           <option value="">No linked incident</option>
@@ -178,7 +223,13 @@ export function CreateTask({
       </label>
       <label>
         Facility
-        <select key={zone} className={control} name="facility" disabled={!zone}>
+        <select
+          key={zone + chosen}
+          className={control}
+          name="facility"
+          defaultValue={plan?.facility_id ?? ""}
+          disabled={!zone}
+        >
           <option value="">No linked facility</option>
           {data.facilities
             .filter((f) => f.zone_id === zone)
@@ -192,11 +243,12 @@ export function CreateTask({
       <label>
         Task title
         <input
+          key={chosen}
           required
           className={control}
           name="title"
           maxLength={200}
-          defaultValue={(incident?.title || suggestion?.title || "").slice(0, 200)}
+          defaultValue={(plan?.title || incident?.title || suggestion?.title || "").slice(0, 200)}
         />
       </label>
       <label>
@@ -204,9 +256,10 @@ export function CreateTask({
         <textarea
           className={control}
           name="instructions"
-          rows={3}
+          key={chosen}
+          rows={plan ? 9 : 3}
           maxLength={4000}
-          defaultValue={suggestion?.rationale}
+          defaultValue={plan ? actionInstructions(plan) : suggestion?.rationale}
         />
       </label>
       <label>
@@ -224,10 +277,11 @@ export function CreateTask({
       <label>
         Priority
         <select
+          key={chosen}
           className={control}
           name="priority"
           defaultValue={
-            incident?.severity === "critical" ? "urgent" : incident?.severity || "medium"
+            plan?.priority ?? (incident?.severity === "critical" ? "urgent" : incident?.severity || "medium")
           }
         >
           {priorities.map((p) => (
@@ -254,8 +308,10 @@ export function TaskReview({
   id,
   onIncident,
   refresh,
+  intel,
 }: {
   data: Operations;
+  intel?: Intelligence;
   id: string;
   onIncident: (id: string) => void;
   refresh: () => void;
@@ -336,6 +392,7 @@ export function TaskReview({
           </Button>
         </form>
       )}
+      <ZonePulse brief={briefFor(intel, t.zone_id)} showName />
       <TaskLocation detail={detail.data} zones={data.zones} />
       {incident && (
         <button

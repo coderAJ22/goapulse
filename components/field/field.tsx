@@ -14,6 +14,8 @@ import { allPages, api, useResource } from "@/components/command/client";
 import { rows, zoneName } from "@/components/command/data";
 import { Drawer, Empty, Notice, State } from "@/components/command/ui";
 import { Assignment } from "@/components/field/assignment";
+import { ZoneBriefing, ZonePulse } from "@/components/intelligence/zone-briefing";
+import type { Briefing } from "@/types/intelligence";
 import type { Task, Zone } from "@/types/database";
 import { priorities } from "@/app/api/tasks/_lib/workflow";
 
@@ -36,6 +38,11 @@ export function Field({ name, localDemo = false }: { name: string; localDemo?: b
   const [offline, setOffline] = useState(false);
   const loadQueue = useCallback(() => queue(localDemo), [localDemo]);
   const { data, error, loading } = useResource(loadQueue, version);
+  // Conditions are extra help: assignments still work if they cannot load.
+  const loadBriefing = useCallback(() => api<Briefing>("/api/intelligence/briefing"), []);
+  const briefing = useResource(loadBriefing, version);
+  const briefFor = (zoneId?: string) => briefing.data?.zones.find((z) => z.zone_id === zoneId);
+  const selectedZone = briefFor(data?.tasks.find((t) => t.id === selected)?.zone_id);
   const refresh = () => setVersion((v) => v + 1);
   useEffect(() => {
     function update() {
@@ -146,12 +153,21 @@ export function Field({ name, localDemo = false }: { name: string; localDemo?: b
                           : "No deadline"}
                     </p>
                   </div>
+                  {!past && <ZonePulse brief={briefFor(t.zone_id)} />}
                 </button>
               </Card>
             ))}
         </div>
         {selected && data && (
           <Drawer title="Assignment" close={() => select("")}>
+            {selectedZone && (
+              <details className="rounded-lg border p-3" open>
+                <summary className="cursor-pointer font-semibold">Before you go · conditions here</summary>
+                <div className="mt-3">
+                  <ZoneBriefing brief={selectedZone} />
+                </div>
+              </details>
+            )}
             <Assignment
               localDemo={localDemo}
               id={selected}

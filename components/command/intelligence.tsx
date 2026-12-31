@@ -1,107 +1,141 @@
-import { ArrowRight, ChevronRight } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, Sparkles } from "lucide-react";
+import { RedirectSimulator } from "@/components/intelligence/redirect-simulator";
+import { ZoneBriefing, ZonePulse } from "@/components/intelligence/zone-briefing";
 import { Button } from "@/components/shared/ui/button";
 import { Card } from "@/components/shared/ui/card";
-import { StatusBadge } from "@/components/shared/status-badge";
 import { Empty, Source, State, label } from "@/components/command/ui";
 import {
   type Operations,
   type Intelligence,
   type Suggestion,
+  briefFor,
   zoneName,
   isOpen,
 } from "@/components/command/data";
-import { PressureChart } from "@/components/command/analytics";
+import type { Incident } from "@/types/database";
+import type { BriefingAction, ZoneAnalysis } from "@/types/intelligence";
 
 type Props = { data: Operations; intel?: Intelligence };
-type Dispatch = { dispatch: (incident?: undefined, suggestion?: Suggestion, zoneId?: string) => void };
+export type Dispatch = (
+  incident?: Incident,
+  suggestion?: Suggestion,
+  zoneId?: string,
+  action?: BriefingAction,
+) => void;
 
-export function ZoneList({ data, intel, onZone }: { onZone: (id: string) => void } & Props) {
-  const reading = (id: string) => intel?.readings.find((r) => r.zone_id === id);
-  const ordered = [...data.zones].sort(
-    (a, b) =>
-      (reading(b.id)?.snapshot?.pressure_score ?? -1) - (reading(a.id)?.snapshot?.pressure_score ?? -1),
-  );
+export function ActionItem({
+  action,
+  data,
+  dispatch,
+  onTask,
+  showZone = true,
+}: {
+  action: BriefingAction;
+  data: Operations;
+  dispatch: Dispatch;
+  onTask: (id: string) => void;
+  showZone?: boolean;
+}) {
+  const incident = data.incidents.find((i) => i.id === action.incident_id);
   return (
-    <div className="divide-y">
-      {!ordered.length && <Empty>No active zones.</Empty>}
-      {ordered.map((z) => {
-        const r = reading(z.id),
-          s = r?.snapshot;
-        return (
-          <button
-            key={z.id}
-            className="block w-full space-y-2 px-4 py-3.5 text-left hover:bg-surface-muted"
-            onClick={() => onZone(z.id)}
-          >
-            <div className="flex items-center gap-2">
-              <span className="grow font-medium leading-5">{z.name}</span>
-              {s ? (
-                <StatusBadge score={s.pressure_score} level={s.pressure_level} />
-              ) : (
-                <span className="text-xs text-muted-foreground">No reading</span>
-              )}
-              <ChevronRight size={14} />
-            </div>
-            {s && <Source item={s} />}
-            {r?.freshness && (
-              <div className="text-xs text-muted-foreground">
-                {label(r.freshness)} · {label(r.trend?.direction || "unknown")}{" "}
-                {r.trend?.delta != null ? "(" + r.trend.delta + ")" : ""}
-              </div>
-            )}
-          </button>
-        );
-      })}
-    </div>
+    <article className="space-y-2 p-4">
+      <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
+        <State value={action.priority} />
+        {showZone && <span>{zoneName(data.zones, action.zone_id)}</span>}
+      </div>
+      <h3 className="font-semibold">{action.title}</h3>
+      <p className="leading-6 text-muted-foreground">{action.why.join(" · ")}</p>
+      <details>
+        <summary className="cursor-pointer font-medium text-primary">What to do and what to tell visitors</summary>
+        <ol className="mt-2 list-decimal space-y-1 pl-5">
+          {action.steps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+        <p className="mt-2 leading-6 text-muted-foreground">Tell visitors: {action.visitor_message}</p>
+      </details>
+      {action.task_id ? (
+        <Button variant="ghost" size="sm" onClick={() => onTask(action.task_id!)}>
+          Already assigned · view task
+          <ArrowRight size={14} />
+        </Button>
+      ) : (
+        <Button variant="outline" size="sm" onClick={() => dispatch(incident, undefined, action.zone_id, action)}>
+          Send a field worker
+          <ArrowRight size={14} />
+        </Button>
+      )}
+    </article>
   );
 }
 
-export function IntelligenceCentre({
+/** What management should do next, across the whole destination. */
+export function ActionPlan({
   data,
   intel,
   dispatch,
-  onZone,
-}: Props & Dispatch & { onZone: (id: string) => void }) {
+  onTask,
+}: Props & { dispatch: Dispatch; onTask: (id: string) => void }) {
+  const [all, setAll] = useState(false);
+  const actions = intel?.briefing?.actions ?? [];
+  const waiting = actions.filter((a) => !a.task_id);
+  const manual = intel?.suggestions.filter((s) => s.target_audience === "authority" && s.source === "manual") ?? [];
+  const shown = all ? actions : waiting.slice(0, 3);
+  if (!intel) return null;
+  return (
+    <Card className="overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b p-4">
+        <h2 className="flex items-center gap-2 font-semibold">
+          <Sparkles size={18} aria-hidden />
+          What to do now
+          <span className="text-muted-foreground">{waiting.length} waiting</span>
+        </h2>
+        {(actions.length > shown.length || all) && (
+          <Button variant="ghost" size="sm" onClick={() => setAll(!all)}>
+            {all ? "Show the top 3" : `Show all ${actions.length}`}
+          </Button>
+        )}
+      </div>
+      {!intel.briefing && <Empty>Suggestions are unavailable right now.</Empty>}
+      {intel.briefing && !shown.length && <Empty>Nothing needs a new assignment right now.</Empty>}
+      <div className="grid divide-y md:grid-cols-3 md:divide-x md:divide-y-0 md:[&>article:nth-child(n+4)]:border-t">
+        {shown.map((action) => (
+          <ActionItem key={action.key} {...{ action, data, dispatch, onTask }} />
+        ))}
+      </div>
+      {manual.map((s) => (
+        <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 border-t p-4">
+          <div>
+            <p className="font-semibold">{s.title}</p>
+            <p className="text-muted-foreground">{s.rationale}</p>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => dispatch(undefined, s)}>
+            Create task
+          </Button>
+        </div>
+      ))}
+    </Card>
+  );
+}
+
+/** The next few hours for every zone, and a what-if for moving visitors. */
+export function PlanAhead({ data, intel, onZone }: Props & { onZone: (id: string) => void }) {
+  if (!intel) return null;
+  const analyses = intel.readings.filter((r) => "factors" in r) as unknown as ZoneAnalysis[];
   return (
     <>
-      <div className="grid gap-5 lg:grid-cols-[1fr_1.3fr]">
-        <Card>
-          <h2 className="border-b p-4 font-semibold">Zones by pressure</h2>
-          <ZoneList {...{ data, intel, onZone }} />
-        </Card>
-        <PressureChart {...{ intel, data }} />
-      </div>
-      <div className="grid items-start gap-5 md:grid-cols-2">
-        {(["authority", "tourist"] as const).map((audience) => {
-          const items = intel?.suggestions.filter((s) => s.target_audience === audience);
-          return (
-            <Card key={audience} className="divide-y">
-              <h2 className="p-4 font-semibold">
-                {audience === "authority"
-                  ? "Operational recommendations"
-                  : "Visitor alternatives & timing"}
-              </h2>
-              {!items?.length && <Empty>No recommendations available.</Empty>}
-              {items?.map((s) => (
-                <article key={s.id} className="space-y-2 p-4">
-                  <div className="flex flex-wrap justify-between gap-1 text-xs font-medium text-muted-foreground">
-                    <span>{zoneName(data.zones, s.zone_id)}</span>Priority {s.priority_score}/100
-                  </div>
-                  <h3 className="font-semibold">{s.title}</h3>
-                  <p className="leading-6 text-muted-foreground">{s.rationale}</p>
-                  <Source item={s} />
-                  {audience === "authority" && (
-                    <Button variant="outline" size="sm" onClick={() => dispatch(undefined, s)}>
-                      Create task
-                      <ArrowRight size={14} />
-                    </Button>
-                  )}
-                </article>
-              ))}
-            </Card>
-          );
-        })}
-      </div>
+      <Card className="overflow-hidden">
+        <h2 className="border-b p-4 font-semibold">The next few hours</h2>
+        <div className="grid sm:grid-cols-2">
+          {data.zones.map((z) => (
+            <button key={z.id} className="border-b p-4 text-left hover:bg-surface-muted" onClick={() => onZone(z.id)}>
+              <ZonePulse brief={briefFor(intel, z.id)} showName />
+            </button>
+          ))}
+        </div>
+      </Card>
+      <RedirectSimulator zones={analyses} />
     </>
   );
 }
@@ -112,10 +146,12 @@ export function ZoneDetail({
   id,
   dispatch,
   onIncident,
-}: Props & Dispatch & { id: string; onIncident: (id: string) => void }) {
+  onTask,
+}: Props & { id: string; dispatch: Dispatch; onIncident: (id: string) => void; onTask: (id: string) => void }) {
   const z = data.zones.find((z) => z.id === id);
   const reading = intel?.readings.find((r) => r.zone_id === id);
-  const s = reading?.snapshot;
+  const brief = briefFor(intel, id);
+  const actions = intel?.briefing?.actions.filter((a) => a.zone_id === id) ?? [];
   const incidents = data.incidents.filter((i) => i.zone_id === id && isOpen(i));
   const facilities = data.facilities.filter((f) => f.zone_id === id);
   if (!z) return <Empty>Zone unavailable.</Empty>;
@@ -123,24 +159,22 @@ export function ZoneDetail({
     <>
       <h3 className="text-xl font-semibold">{z.name}</h3>
       <p className="leading-6 text-muted-foreground">{z.description}</p>
-      {s ? (
-        <div className="space-y-3 rounded-md bg-surface-muted p-4">
-          <StatusBadge level={s.pressure_level} score={s.pressure_score} />
-          <Source item={s} />
-          {reading?.explanation && <p>{reading.explanation}</p>}
-          <p>Recommended capacity · {z.recommended_capacity?.toLocaleString() ?? "Unknown"}</p>
+      {brief ? <ZoneBriefing brief={brief} /> : <p>No pressure reading available.</p>}
+      {reading?.snapshot && <Source item={reading.snapshot} />}
+      <p className="text-muted-foreground">
+        Recommended capacity · {z.recommended_capacity?.toLocaleString() ?? "Unknown"}
+      </p>
+      {actions.length > 0 && (
+        <div className="divide-y rounded-lg border">
+          {actions.map((action) => (
+            <ActionItem key={action.key} {...{ action, data, dispatch, onTask }} showZone={false} />
+          ))}
         </div>
-      ) : (
-        <p>No pressure reading available.</p>
       )}
       <Button onClick={() => dispatch(undefined, undefined, id)}>New task in this zone</Button>
       <h3 className="font-semibold">Open incidents · {incidents.length}</h3>
       {incidents.map((i) => (
-        <button
-          className="block w-full space-y-2 border-t py-3 text-left"
-          key={i.id}
-          onClick={() => onIncident(i.id)}
-        >
+        <button className="block w-full space-y-2 border-t py-3 text-left" key={i.id} onClick={() => onIncident(i.id)}>
           <div className="flex items-center justify-between gap-3">
             {i.title}
             <State value={i.severity} />

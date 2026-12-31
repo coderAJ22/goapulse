@@ -421,7 +421,7 @@
   align-items: start;
 }
 .ops-main[data-overview="true"] {
-  grid-template-areas: "stats stats" "notices notices" "rail feature" "bottom bottom";
+  grid-template-areas: "stats stats" "notices notices" "rail plan" "rail feature" "bottom bottom";
   padding-top: 0;
   margin-top: -45px;
 }
@@ -433,6 +433,13 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--gap);
+}
+.ops-plan {
+  grid-area: plan;
+  margin-bottom: var(--gap);
+}
+.ops-plan:empty {
+  display: none;
 }
 .ops-feature {
   grid-area: feature;
@@ -1333,7 +1340,7 @@
     grid-template-areas: "mobile" "notices" "content";
   }
   .ops-main[data-overview="true"] {
-    grid-template-areas: "stats" "mobile" "notices" "feature" "bottom";
+    grid-template-areas: "stats" "mobile" "notices" "plan" "feature" "bottom";
   }
   .ops-rail {
     display: none;
