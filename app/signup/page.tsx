@@ -22,6 +22,9 @@ export default async function SignupPage({ searchParams }: SignupPageProps) {
   const params = await searchParams;
   const supabaseConfigured = isSupabaseServerConfigured();
   const localDemoMode = isLocalDemoMode();
+  const googleConfigured = Boolean(
+    localDemoMode && process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim()
+  );
   const nextPath = safeRedirectPath(params.next, "/explore");
 
   return (
@@ -50,6 +53,7 @@ export default async function SignupPage({ searchParams }: SignupPageProps) {
             <LoginForm
               supabaseConfigured={supabaseConfigured}
               localDemoMode={localDemoMode}
+              googleConfigured={googleConfigured}
               nextPath={nextPath}
               initialMode="signup"
             />

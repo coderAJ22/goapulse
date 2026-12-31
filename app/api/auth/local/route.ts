@@ -3,8 +3,10 @@ import { apiError, apiSuccess } from "@/lib/utils/api-response";
 import { parseJsonBody } from "@/lib/utils/validation";
 import { isLocalDemoMode } from "@/lib/demo/local-store";
 import {
+  checkLocalAuthRateLimit,
   LOCAL_SESSION_COOKIE,
   registerLocalAccount,
+  SESSION_MAX_AGE_SECONDS,
   signInLocalAccount,
 } from "@/lib/demo/local-auth";
 
@@ -29,6 +31,13 @@ export async function POST(request: Request) {
   }
 
   const { mode, email, password, full_name } = parsed.data;
+  const rateKey = `${request.headers.get("x-forwarded-for") ?? "local"}:${email.toLowerCase()}`;
+  if (!checkLocalAuthRateLimit(rateKey)) {
+    return apiError(
+      "RATE_LIMITED",
+      "Too many authentication attempts. Please wait a minute and try again."
+    );
+  }
 
   if (mode === "signup") {
     const result = await registerLocalAccount({ email, password, fullName: full_name });
@@ -67,7 +76,7 @@ export async function POST(request: Request) {
     sameSite: "lax",
     path: "/",
     secure: process.env.NODE_ENV === "production",
-    maxAge: 60 * 60 * 24 * 7,
+    maxAge: SESSION_MAX_AGE_SECONDS,
   });
 
   return response;

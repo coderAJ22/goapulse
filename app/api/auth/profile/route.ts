@@ -1,5 +1,7 @@
-import { apiSuccess } from "@/lib/utils/api-response";
+import { apiError, apiSuccess } from "@/lib/utils/api-response";
 import { requireAuth } from "@/lib/supabase/auth";
+import { isLocalDemoMode } from "@/lib/demo/local-store";
+import { getLocalSessionProfile } from "@/lib/demo/local-auth";
 import {
   mapDatabaseError,
   parseJsonBody,
@@ -8,6 +10,26 @@ import {
 import type { Profile } from "@/types/database";
 
 export async function PATCH(request: Request) {
+  if (isLocalDemoMode(request)) {
+    const profile = await getLocalSessionProfile(request);
+    if (!profile) {
+      return apiError("UNAUTHORIZED", "Authentication required.");
+    }
+    const body = await parseJsonBody(request, profileUpdateSchema);
+    if (!body.ok) {
+      return body.response;
+    }
+    if (body.data.full_name !== undefined) profile.full_name = body.data.full_name;
+    if (body.data.phone !== undefined) profile.phone = body.data.phone;
+    if (body.data.avatar_url !== undefined) profile.avatar_url = body.data.avatar_url;
+    profile.updated_at = new Date().toISOString();
+    return apiSuccess(
+      { profile, role: profile.role },
+      "Profile updated",
+      { meta: { source: "demo", confidence: "low" } }
+    );
+  }
+
   const auth = await requireAuth();
   if (!auth.ok) {
     return auth.response;

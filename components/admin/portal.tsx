@@ -687,7 +687,52 @@ export function AdminPortal({ initial }: { initial: Snapshot }) {
                 )}
               </div>
               {step === 6 ? (
-                <Timeline rows={slice} open={open} />
+                <div className="space-y-6">
+                  <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-white">
+                    <div className="border-b border-[var(--border)] px-4 py-3">
+                      <h3 className="text-sm font-semibold text-[var(--foreground)]">
+                        Audit log ({(data.auditLog ?? []).length})
+                      </h3>
+                    </div>
+                    {(data.auditLog ?? []).length === 0 ? (
+                      <p className="px-4 py-4 text-sm text-[var(--muted-foreground)]">
+                        No audit events recorded yet.
+                      </p>
+                    ) : (
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-[var(--surface-muted)] text-[var(--muted-foreground)]">
+                          <tr>
+                            <th className="px-4 py-2 font-medium">Time (IST)</th>
+                            <th className="px-4 py-2 font-medium">Actor</th>
+                            <th className="px-4 py-2 font-medium">Action</th>
+                            <th className="px-4 py-2 font-medium">Details</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[var(--border)]">
+                          {(data.auditLog ?? []).slice(0, 50).map((entry) => (
+                            <tr key={entry.id}>
+                              <td className="whitespace-nowrap px-4 py-2 tabular-nums text-[var(--muted-foreground)]">
+                                {time(entry.created_at)}
+                              </td>
+                              <td className="px-4 py-2 font-medium text-[var(--foreground)]">
+                                {entry.actor}
+                              </td>
+                              <td className="whitespace-nowrap px-4 py-2">
+                                <span className="rounded bg-[var(--surface-muted)] px-1.5 py-0.5 font-mono text-[11px]">
+                                  {entry.action}
+                                </span>
+                              </td>
+                              <td className="px-4 py-2 text-[var(--muted-foreground)]">
+                                {entry.details}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+                  </div>
+                  <Timeline rows={slice} open={open} />
+                </div>
               ) : (
                 <RecordList rows={slice} open={open} />
               )}

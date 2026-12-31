@@ -86,8 +86,13 @@ export type Reading = Pick<
   PressureSnapshot,
   "zone_id" | "pressure_score" | "recorded_at" | "source" | "confidence" | "is_demo"
 >;
+import type { AuditEntry } from "./audit-log";
+
+export type { AuditEntry };
+
 export type Snapshot = { [K in keyof Tables]: Tables[K][] } & {
   readings: Reading[];
+  auditLog?: AuditEntry[];
   mode: "sample" | "connected";
   actor: { id: string; name: string };
   catalogWrite: boolean;

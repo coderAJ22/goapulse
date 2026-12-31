@@ -1,5 +1,6 @@
 import { isLocalDemoMode, LOCAL_DEMO_AUTHORITY_ID } from "@/lib/demo/local-store";
 import { requireAuth } from "@/lib/supabase/auth";
+import { requirePageAccess } from "@/lib/supabase/page-guard";
 import { Command } from "@/components/command/command";
 import { Access } from "@/components/command/access";
 
@@ -8,11 +9,12 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Command" };
 
 export default async function CommandPage() {
+  const profile = await requirePageAccess("/command", ["authority", "admin"]);
   if (isLocalDemoMode()) {
     return (
       <Command
-        name="Goa team · Demo"
-        assignedDestination={null}
+        name={profile.full_name || profile.email}
+        assignedDestination={profile.assigned_destination_id}
         localDemo
         demoActorId={LOCAL_DEMO_AUTHORITY_ID}
       />

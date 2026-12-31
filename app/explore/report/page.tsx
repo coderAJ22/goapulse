@@ -6,6 +6,7 @@ import { ExploreSubnav } from "@/components/explore/explore-subnav";
 import { FixtureBanner } from "@/components/explore/fixture-banner";
 import { ReportForm } from "@/components/explore/report-form";
 import { loadExploreDataset } from "@/components/explore/lib/explore-api";
+import { requirePageAccess } from "@/lib/supabase/page-guard";
 
 export const metadata = {
   title: "Report an Issue",
@@ -18,6 +19,7 @@ interface ExploreReportPageProps {
 }
 
 export default async function ExploreReportPage({ searchParams }: ExploreReportPageProps) {
+  await requirePageAccess("/explore/report");
   const { placeId } = await searchParams;
   const dataset = await loadExploreDataset("goa");
 

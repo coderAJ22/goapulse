@@ -5,6 +5,7 @@ import { ExploreSubnav } from "@/components/explore/explore-subnav";
 import { FixtureBanner } from "@/components/explore/fixture-banner";
 import { TripsDashboard } from "@/components/explore/trips-dashboard";
 import { enrichPlaces, loadExploreDataset } from "@/components/explore/lib/explore-api";
+import { requirePageAccess } from "@/lib/supabase/page-guard";
 
 export const metadata = {
   title: "My Trips & Reports",
@@ -13,6 +14,7 @@ export const metadata = {
 };
 
 export default async function ExploreTripsPage() {
+  await requirePageAccess("/explore/trips");
   const dataset = await loadExploreDataset("goa");
   const enriched = enrichPlaces(dataset);
 

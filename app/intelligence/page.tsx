@@ -16,6 +16,7 @@ import { isLocalDemoMode } from "@/lib/demo/local-store";
 import { IntelligenceError } from "@/lib/intelligence/repository";
 import { getOutlook } from "@/lib/intelligence/service";
 import { createServerSupabaseClient, isSupabaseServerConfigured } from "@/lib/supabase/server";
+import { requirePageAccess } from "@/lib/supabase/page-guard";
 
 export const metadata: Metadata = { title: "Intelligence" };
 export const dynamic = "force-dynamic";
@@ -69,6 +70,7 @@ async function load(): Promise<LoadResult> {
 }
 
 export default async function IntelligencePage() {
+  await requirePageAccess("/intelligence", ["authority", "admin"]);
   const result = await load();
   return (
     <div className="coastal">

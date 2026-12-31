@@ -3,8 +3,8 @@ import { editSchema } from "@/lib/administration/validation";
 import { apiError, apiSuccess } from "@/lib/utils/api-response";
 
 export const dynamic = "force-dynamic";
-export async function GET() {
-  const access = await adminAccess();
+export async function GET(request: Request) {
+  const access = await adminAccess(request);
   if (!access.ok) return access.response;
   try {
     const response = apiSuccess(await snapshot(access.session), "Administration data loaded", {
@@ -17,7 +17,7 @@ export async function GET() {
   }
 }
 export async function PATCH(request: Request) {
-  const access = await adminAccess();
+  const access = await adminAccess(request);
   if (!access.ok) return access.response;
   if (
     !request.headers.get("content-type")?.startsWith("application/json") ||

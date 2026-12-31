@@ -21,12 +21,20 @@ interface LoginPageProps {
 const ERROR_MESSAGES: Record<string, string> = {
   auth_callback_failed: "Unable to complete sign-in from the confirmation link. Please try again.",
   supabase_unconfigured: "Supabase environment variables are not configured yet.",
+  google_unconfigured: "Google sign-in is not configured in this environment.",
+  google_auth_failed: "Unable to complete Google sign-in. Please try again.",
+  google_email_unverified: "Your Google email address must be verified to sign in.",
+  google_staff_blocked:
+    "Google sign-in is available for tourist accounts only. Staff accounts must sign in with email and password.",
 };
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const params = await searchParams;
   const supabaseConfigured = isSupabaseServerConfigured();
   const localDemoMode = isLocalDemoMode();
+  const googleConfigured = Boolean(
+    localDemoMode && process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim()
+  );
   const nextPath = safeRedirectPath(params.next, "/explore");
   const initialError = params.error ? (ERROR_MESSAGES[params.error] ?? null) : null;
 
@@ -56,6 +64,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             <LoginForm
               supabaseConfigured={supabaseConfigured}
               localDemoMode={localDemoMode}
+              googleConfigured={googleConfigured}
               nextPath={nextPath}
               initialError={initialError}
             />

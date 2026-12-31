@@ -6,8 +6,16 @@ import type { WeatherAdvisory } from "@/types/intelligence";
  * coordinates are sent). Advisory only: it never feeds the pressure score.
  */
 const ENDPOINT = "https://api.open-meteo.com/v1/forecast";
-const TIMEOUT_MS = 2500;
+const TIMEOUT_MS = 1200;
+const WEATHER_TTL_MS = 15 * 60 * 1000;
+const FAILURE_TTL_MS = 2 * 60 * 1000;
 const ATTRIBUTION = "Weather data by Open-Meteo.com (CC BY 4.0)";
+
+let weatherCache: {
+  key: string;
+  expiresAt: number;
+  data: Map<string, WeatherAdvisory>;
+} | null = null;
 
 export interface CurrentWeather {
   time: number;
@@ -50,6 +58,12 @@ export async function fetchZoneWeather(zones: Zone[]): Promise<Map<string, Weath
   const result = new Map<string, WeatherAdvisory>();
   if (zones.length === 0) return result;
 
+  const key = zones.map((z) => `${z.id}:${z.center_lat},${z.center_lng}`).join("|");
+  const now = Date.now();
+  if (weatherCache && weatherCache.key === key && weatherCache.expiresAt > now) {
+    return new Map(weatherCache.data);
+  }
+
   const params = new URLSearchParams({
     latitude: zones.map((z) => z.center_lat).join(","),
     longitude: zones.map((z) => z.center_lng).join(","),
@@ -62,7 +76,10 @@ export async function fetchZoneWeather(zones: Zone[]): Promise<Map<string, Weath
       signal: AbortSignal.timeout(TIMEOUT_MS),
       next: { revalidate: 900 },
     } as RequestInit);
-    if (!response.ok) return result;
+    if (!response.ok) {
+      weatherCache = { key, expiresAt: now + FAILURE_TTL_MS, data: result };
+      return result;
+    }
 
     const body: unknown = await response.json();
     const entries = (Array.isArray(body) ? body : [body]) as Array<{ current?: CurrentWeather }>;
@@ -70,7 +87,9 @@ export async function fetchZoneWeather(zones: Zone[]): Promise<Map<string, Weath
       const current = entries[index]?.current;
       if (current) result.set(zone.id, toAdvisory(current));
     });
+    weatherCache = { key, expiresAt: now + WEATHER_TTL_MS, data: new Map(result) };
   } catch {
+    weatherCache = { key, expiresAt: now + FAILURE_TTL_MS, data: result };
     console.warn("[intelligence] Weather unavailable; continuing without it.");
   }
   return result;

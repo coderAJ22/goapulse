@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { safeRedirectPath } from "@/lib/utils/validation-schemas";
 import { Button } from "@/components/shared/ui/button";
@@ -10,6 +9,7 @@ import { Button } from "@/components/shared/ui/button";
 interface LoginFormProps {
   supabaseConfigured: boolean;
   localDemoMode?: boolean;
+  googleConfigured?: boolean;
   nextPath: string;
   initialMode?: "signin" | "signup";
   initialError?: string | null;
@@ -18,11 +18,11 @@ interface LoginFormProps {
 export function LoginForm({
   supabaseConfigured,
   localDemoMode = false,
+  googleConfigured = false,
   nextPath,
   initialMode = "signin",
   initialError,
 }: LoginFormProps) {
-  const router = useRouter();
   const canAuthenticate = supabaseConfigured || localDemoMode;
   const [mode, setMode] = useState<"signin" | "signup">(initialMode);
   const [email, setEmail] = useState("");
@@ -57,7 +57,11 @@ export function LoginForm({
             ...(mode === "signup" ? { full_name: fullName.trim() } : {}),
           }),
         });
-        const json = (await res.json()) as { success?: boolean; message?: string };
+        const json = (await res.json()) as {
+          success?: boolean;
+          message?: string;
+          data?: { role?: string };
+        };
         if (!res.ok || !json.success) {
           setError(json.message ?? "Authentication failed. Please try again.");
           return;
@@ -68,8 +72,9 @@ export function LoginForm({
           setMessage(json.message ?? "Account created. Please sign in to continue.");
           return;
         }
-        router.push(target);
-        router.refresh();
+        const destination =
+          json.data?.role === "admin" && target === "/explore" ? "/admin" : target;
+        window.location.assign(destination);
         return;
       }
 
@@ -84,8 +89,7 @@ export function LoginForm({
           setError(signInError.message);
           return;
         }
-        router.push(target);
-        router.refresh();
+        window.location.assign(target);
         return;
       }
 
@@ -106,8 +110,7 @@ export function LoginForm({
       }
 
       if (data.session) {
-        router.push(target);
-        router.refresh();
+        window.location.assign(target);
       } else {
         setMessage("Account created. Check your email to confirm your address before signing in.");
       }
@@ -267,6 +270,47 @@ export function LoginForm({
               ? "Sign in"
               : "Create tourist account"}
       </Button>
+
+      {googleConfigured && (
+        <>
+          <div className="relative flex items-center gap-3 py-1 text-xs text-[var(--quiet)]">
+            <span className="h-px flex-1 bg-[#cfdcf1]" />
+            <span>or</span>
+            <span className="h-px flex-1 bg-[#cfdcf1]" />
+          </div>
+          <Button type="button" variant="outline" size="lg" asChild className="w-full">
+            <a
+              href={`/api/auth/google?next=${encodeURIComponent(safeRedirectPath(nextPath, "/explore"))}`}
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                className="shrink-0"
+              >
+                <path
+                  fill="#4285F4"
+                  d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82Z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24Z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09Z"
+                />
+                <path
+                  fill="#EA4335"
+                  d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96Z"
+                />
+              </svg>
+              <span>Continue with Google</span>
+            </a>
+          </Button>
+        </>
+      )}
 
       <p className="pt-1 text-center text-sm text-[var(--quiet)]">
         {mode === "signin" ? (

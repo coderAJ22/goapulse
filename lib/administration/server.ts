@@ -3,12 +3,29 @@ import { requireRole, type AuthGuardSuccess } from "@/lib/supabase/auth";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { isServiceRoleConfigured } from "@/lib/supabase/env";
 import { getLocalSnapshotsWithLive, getLocalStore, isLocalDemoMode } from "@/lib/demo/local-store";
+import { getLocalSessionProfile } from "@/lib/demo/local-auth";
+import { getAuditEntries, recordAuditEvent } from "./audit-log";
 import { apiError, apiSuccess } from "@/lib/utils/api-response";
 import { accessError, type Edit } from "./validation";
 import { activeTask, type Snapshot, type Tables, type Reading } from "./model";
 
-export async function adminAccess() {
-  if (isLocalDemoMode()) return { ok: true as const, session: null };
+export async function adminAccess(request?: Request) {
+  if (isLocalDemoMode(request)) {
+    const profile = await getLocalSessionProfile(request);
+    if (!profile) {
+      return {
+        ok: false as const,
+        response: apiError("UNAUTHORIZED", "Sign in with an administrator email and password."),
+      };
+    }
+    if (profile.role !== "admin") {
+      return {
+        ok: false as const,
+        response: apiError("FORBIDDEN", "Administrator access required."),
+      };
+    }
+    return { ok: true as const, session: null };
+  }
   const result = await requireRole(["admin"]);
   if (!result.ok) return result;
   return { ok: true as const, session: result };
@@ -76,6 +93,7 @@ export async function snapshot(session: AuthGuardSuccess | null): Promise<Snapsh
       facilities: sample("facilities"),
       incidents: sample("incidents"),
       tasks: sample("tasks"),
+      auditLog: getAuditEntries(),
       readings: getLocalSnapshotsWithLive(new Date(captured))
         .filter((s) => !s.place_id)
         .map(({ zone_id, pressure_score, recorded_at, source, confidence, is_demo }) => ({
@@ -221,5 +239,11 @@ export async function updateRecord(session: AuthGuardSuccess | null, edit: Edit)
     if (error) return apiError("INTERNAL_ERROR", "The database could not save this change.");
     if (!data) return conflict();
   }
+  recordAuditEvent({
+    actor: session?.profile?.full_name || session?.user.email || "Administrator",
+    action: `${table}.update`,
+    target: id,
+    details: `Updated fields: ${Object.keys(fields).join(", ") || "none"}`,
+  });
   return apiSuccess({ id }, "Changes saved", { meta: { source: session ? "live" : "demo" } });
 }

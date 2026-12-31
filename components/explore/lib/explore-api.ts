@@ -106,7 +106,7 @@ async function buildSeedPoweredDataset(destinationSlug: string): Promise<Explore
         confidence: "low",
         fetchedAt: now.toISOString(),
         poweredBy: "seed+intelligence",
-        note: "Local demo mode: powered live by lib/intelligence + in-memory seed store (simulated Goa data; connect Supabase .env.local later for persistence).",
+        note: "Simulated Goa data generated for preview purposes.",
       },
     };
   }
@@ -175,7 +175,7 @@ async function buildSeedPoweredDataset(destinationSlug: string): Promise<Explore
       confidence: "low",
       fetchedAt: now.toISOString(),
       poweredBy: "seed+intelligence",
-      note: "Powered live by Member 2's lib/intelligence engine reading supabase/seed.sql (simulated Goa data; connect Supabase .env.local for live DB).",
+      note: "Simulated Goa data generated for preview purposes.",
     },
   };
 }
@@ -312,8 +312,8 @@ export async function loadExploreDataset(
         fetchedAt: new Date().toISOString(),
         poweredBy: "supabase+intelligence",
         note: hasOnlyDemo
-          ? "Loaded from shared Supabase DB and analyzed by lib/intelligence (records currently flagged is_demo = true)."
-          : "Loaded from shared Supabase DB and analyzed by lib/intelligence.",
+          ? "Destination data loaded (contains simulated demo records)."
+          : "Live destination data loaded.",
       },
     };
   } catch (error) {

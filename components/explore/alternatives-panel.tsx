@@ -39,9 +39,7 @@ export function AlternativesPanel({
           <span>{title}</span>
         </CardTitle>
         <CardDescription>
-          Computed directly by PlacePulse Intelligence (
-          <code className="text-[11px] text-[var(--foreground)]">lib/intelligence</code>)
-          from zone pressure, distance, category similarity, and working facilities.
+          Computed from zone pressure, distance, category similarity, and working facilities.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">

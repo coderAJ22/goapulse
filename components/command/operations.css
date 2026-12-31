@@ -64,11 +64,12 @@
   gap: 18px;
 }
 .ops-head-row {
-  flex: 1;
+  flex: 0 1 auto;
+  width: fit-content;
   max-width: min(76vw, 1350px);
-  gap: clamp(22px, 4vw, 90px);
+  gap: clamp(18px, 2.5vw, 40px);
   height: clamp(68px, 4.85vw, 80px);
-  justify-content: space-between;
+  justify-content: flex-start;
   padding: 0 clamp(17px, 1.5vw, 29px);
   border: 1px solid #ffffffaa;
   background: linear-gradient(110deg, #fffffff7, #ffffffd9);
@@ -101,10 +102,8 @@
   color: var(--primary);
 }
 .ops-head nav {
-  justify-content: space-between;
-  gap: 4px;
-  flex: 1;
-  max-width: 840px;
+  justify-content: flex-start;
+  gap: 8px;
 }
 .ops-head nav a,
 .ops-who,

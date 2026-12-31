@@ -18,19 +18,19 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { GoaPulseLogo } from "./goa-pulse-logo";
 import { SignOut } from "@/components/command/sign-out";
+import type { UserRole } from "@/types/database";
 
-const links = [
-  ["/", "Home", House],
-  ["/explore", "Explore", Compass],
-  ["/intelligence", "Intelligence", Brain],
-  ["/command", "Command", ShieldCheck],
-  ["/field", "Field", HardHat],
-  ["/admin", "Admin", ShieldUser],
+const ALL_LINKS = [
+  { href: "/", label: "Home", Icon: House, roles: null },
+  { href: "/explore", label: "Explore", Icon: Compass, roles: null },
+  { href: "/intelligence", label: "Intelligence", Icon: Brain, roles: ["authority", "admin"] },
+  { href: "/command", label: "Command", Icon: ShieldCheck, roles: ["authority", "admin"] },
+  { href: "/field", label: "Field", Icon: HardHat, roles: ["field_worker", "admin"] },
+  { href: "/admin", label: "Admin", Icon: ShieldUser, roles: ["admin"] },
 ] as const;
 
 export function SiteHeader({
   name,
-  localDemo = false,
   activePath,
 }: {
   name?: string;
@@ -41,16 +41,58 @@ export function SiteHeader({
   const current = activePath || (path === "/" ? "/" : "/" + path.split("/")[1]);
 
   const [sessionName, setSessionName] = useState<string>();
+  const [sessionRole, setSessionRole] = useState<UserRole | null>(null);
+
   useEffect(() => {
-    if (name || !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
-      return;
+    const controller = new AbortController();
+    fetch("/api/auth/me", { credentials: "same-origin", signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          json: {
+            success?: boolean;
+            data?: { user?: { email?: string | null }; profile?: { full_name?: string | null }; role?: UserRole };
+          } | null
+        ) => {
+          if (!json?.success || !json.data) {
+            setSessionName(undefined);
+            setSessionRole(null);
+            return;
+          }
+          const display = json.data.profile?.full_name?.trim() || json.data.user?.email || undefined;
+          setSessionName(display);
+          setSessionRole(json.data.role ?? null);
+        }
+      )
+      .catch(() => {
+        // Ignore aborted or offline session probes in the header.
+      });
+
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+      return () => controller.abort();
+    }
+
     const { data } = createClient().auth.onAuthStateChange((_, session) => {
-      const display = session?.user.user_metadata?.full_name;
-      setSessionName(typeof display === "string" && display.trim() ? display : session?.user.email);
+      if (!session) {
+        setSessionName(undefined);
+        setSessionRole(null);
+        return;
+      }
+      const display = session.user.user_metadata?.full_name;
+      setSessionName(typeof display === "string" && display.trim() ? display : session.user.email);
     });
-    return () => data.subscription.unsubscribe();
-  }, [name]);
+    return () => {
+      controller.abort();
+      data.subscription.unsubscribe();
+    };
+  }, [path]);
+
   const displayName = name || sessionName;
+  const visibleLinks = ALL_LINKS.filter(
+    (item) =>
+      item.roles === null ||
+      (sessionRole !== null && (item.roles as readonly UserRole[]).includes(sessionRole))
+  );
   const [popup, show] = useState<"account" | "nav" | null>(null);
   const root = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -87,7 +129,7 @@ export function SiteHeader({
           </small>
         </Link>
         <nav aria-label="Primary modules" id="ops-links" data-open={popup === "nav"}>
-          {links.map(([href, text, Icon]) => (
+          {visibleLinks.map(({ href, label: text, Icon }) => (
             <Link
               key={href}
               prefetch={false}
@@ -124,18 +166,12 @@ export function SiteHeader({
         {popup === "account" && (
           <div className="ops-account">
             <strong>{displayName}</strong>
-            {localDemo ? (
-              <>
-                <p className="mt-3 text-sm">
-                  Simulated records are shared across this local session.
-                </p>
-                <Link className="block py-3 text-primary" href="/">
-                  Back to Home
-                </Link>
-              </>
-            ) : (
-              <SignOut />
+            {sessionRole && (
+              <p className="mt-1 text-xs capitalize text-[var(--quiet)]">
+                {sessionRole.replace("_", " ")}
+              </p>
             )}
+            <SignOut />
           </div>
         )}
         <button
