@@ -93,10 +93,41 @@ export interface ZoneOperations {
   facilities_impaired: number;
 }
 
+export interface PlainSignal {
+  key: PressureFactorBreakdown["key"];
+  label: string;
+  /** Null when the signal has no reading. */
+  text: string | null;
+}
+
+export interface UsualComparison {
+  text: string;
+  /** Current score minus the usual score. */
+  difference: number;
+  usual_score: number;
+  basis: "same_time_of_day" | "all_day";
+  readings_used: number;
+}
+
+/** Everyday wording for a zone's reading. Rule-based, and never an input to the score. */
+export interface ZonePlainLanguage {
+  headline: string;
+  analogy: string | null;
+  signals: PlainSignal[];
+  comparison: {
+    across_zones: string | null;
+    versus_usual: UsualComparison | null;
+  };
+  tip: string;
+  /** Data origin, confidence and limits. Show it wherever the wording is shown. */
+  basis: string;
+}
+
 export interface ZoneAnalysis {
   zone_id: string;
   slug: string;
   name: string;
+  plain_language?: ZonePlainLanguage;
   zone_type: string;
   center_lat: number;
   center_lng: number;
@@ -186,6 +217,27 @@ export interface InterventionOutcome {
   is_demo: boolean;
   caveat: string;
 }
+
+/* Visitor assistant */
+
+export interface AssistantMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface AssistantPlaceLink {
+  name: string;
+  href: string;
+}
+
+export type AssistantBasis = "ai" | "ai_web" | "built_in";
+
+/** One line of the /api/intelligence/chat stream. */
+export type AssistantEvent =
+  | { type: "status"; text: string }
+  | { type: "text"; text: string }
+  | { type: "done"; places: AssistantPlaceLink[]; pages?: AssistantPlaceLink[]; basis: AssistantBasis }
+  | { type: "error"; message: string };
 
 /* Short-term outlook and visitor redirect simulator */
 

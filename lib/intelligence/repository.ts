@@ -141,6 +141,20 @@ export async function getSnapshotsBetween(
   return rows;
 }
 
+export async function getScoresBetween(
+  db: DbClient,
+  destinationId: string,
+  from: Date,
+  to: Date
+): Promise<Array<Pick<PressureSnapshot, "zone_id" | "recorded_at" | "pressure_score">>> {
+  const rows = await getSnapshotsBetween(db, destinationId, from, to);
+  return rows.map(({ zone_id, recorded_at, pressure_score }) => ({
+    zone_id,
+    recorded_at,
+    pressure_score,
+  }));
+}
+
 /** Row level security returns nothing here for tourists. Call it for staff only. */
 export function getActiveIncidents(
   db: DbClient,
